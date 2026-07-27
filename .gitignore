@@ -1,0 +1,32 @@
+# Personal voice recordings and derivative audio must never be published.
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.opus
+
+# Model weights, checkpoints, and generated training datasets must stay local.
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.h5
+models/
+weights/
+checkpoints/
+datasets/
+training-data/
+voice-data/
+wavs/
+
+# Local-only runtime files.
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.wrangler/
+node_modules/

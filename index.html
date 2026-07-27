@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>個人聲音工作流</title>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #667085;
+      --line: #d7dce5;
+      --soft: #f6f8fb;
+      --canvas: #eef2f7;
+      --blue: #2563eb;
+      --blue-soft: #e8f0ff;
+      --teal: #0f766e;
+      --teal-soft: #dcf5f0;
+      --orange: #c2410c;
+      --orange-soft: #fff0df;
+      --violet: #7c3aed;
+      --violet-soft: #f2eaff;
+      --green: #15803d;
+      --green-soft: #e4f7e9;
+      --red: #c21f37;
+      --red-soft: #ffe8ec;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--canvas); }
+    button { font: inherit; }
+    .app { display: grid; grid-template-columns: 252px 1fr 300px; height: 100vh; min-height: 680px; overflow: hidden; }
+    .app.detail-closed { grid-template-columns: 252px 1fr; }
+    .app.detail-closed .detail { display: none; }
+    .sidebar { background: #fff; border-right: 1px solid var(--line); padding: 18px 14px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 4px 6px; font-weight: 750; font-size: 16px; }
+    .brand-mark { width: 29px; height: 29px; border-radius: 7px; background: var(--ink); color: #fff; display: grid; place-items: center; }
+    .brand-mark svg { width: 17px; }
+    .project { border: 1px solid var(--line); border-radius: 7px; padding: 12px; background: var(--soft); }
+    .eyebrow { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .5px; margin-bottom: 5px; }
+    .project-title { font-weight: 750; font-size: 14px; line-height: 1.35; }
+    .nav { display: grid; gap: 4px; }
+    .nav-item { width: 100%; border: 0; color: #48546a; background: transparent; padding: 9px 10px; display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 6px; cursor: pointer; }
+    .nav-item svg { width: 17px; height: 17px; }
+    .nav-item.active { background: var(--blue-soft); color: #174bb2; font-weight: 700; }
+    .info-box { margin-top: auto; border-top: 1px solid var(--line); padding: 15px 6px 0; }
+    .info-box p { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 5px 0 10px; }
+    .lock { display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-size: 12px; font-weight: 700; }
+    .lock svg { width: 14px; }
+
+    main { min-width: 0; display: grid; grid-template-rows: 64px 1fr; }
+    .topbar { background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+    .topbar h1 { font-size: 16px; margin: 0; font-weight: 750; }
+    .topbar p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .status { border: 1px solid #bfe2ca; background: #f0fbf3; color: var(--green); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 6px 10px; display: flex; align-items: center; gap: 6px; }
+    .status span { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; }
+    .canvas-wrap { position: relative; overflow: auto; background-color: var(--canvas); background-image: radial-gradient(#ccd4df 1px, transparent 1px); background-size: 20px 20px; }
+    .canvas { position: relative; width: 1280px; min-height: 760px; }
+    .workflow-overview { position: absolute; top: 20px; left: 18px; width: 1244px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; z-index: 2; }
+    .overview-card { min-height: 78px; background: rgba(255,255,255,.96); border: 1px solid var(--line); border-radius: 7px; padding: 12px; box-shadow: 0 2px 8px rgba(21,35,59,.05); }
+    .overview-card .eyebrow { margin-bottom: 5px; font-size: 10px; }
+    .overview-card strong { display: block; color: var(--ink); font-size: 13px; line-height: 1.35; }
+    .overview-card p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+    .overview-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-color: #bcd0ff; background: #f8fbff; }
+    .overview-action button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; padding: 8px 10px; cursor: pointer; font: inherit; font-size: 11px; font-weight: 750; }
+    .overview-action button i { width: 14px; }
+    .guide-nav { width: 100%; border: 1px solid #bcd0ff; border-radius: 6px; background: var(--blue-soft); color: #1d4ed8; padding: 9px 10px; display: flex; align-items: center; gap: 7px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; }
+    .guide-nav i { width: 16px; }
+    .guide-link { position: absolute; left: 1058px; top: 590px; width: 202px; min-height: 105px; border: 1px solid #bcd0ff; border-radius: 7px; background: #f7faff; color: var(--ink); padding: 13px; text-align: left; cursor: pointer; z-index: 1; }
+    .guide-link:hover { border-color: var(--blue); box-shadow: 0 8px 18px rgba(37,99,235,.14); }
+    .guide-link .node-top { gap: 9px; }
+    .guide-link .icon { background: var(--blue-soft); color: var(--blue); }
+    .guide-overlay { position: fixed; inset: 0; z-index: 13; background: #f7f9fc; display: none; flex-direction: column; }
+    .guide-overlay.open { display: flex; }
+    .guide-body { max-width: 1280px; width: 100%; margin: 0 auto; padding: 26px; overflow: auto; }
+    .install-guide { position: static; width: auto; padding: 20px; border: 1px solid var(--line); border-radius: 7px; background: rgba(255,255,255,.97); box-shadow: 0 3px 12px rgba(21,35,59,.06); }
+    .install-guide > header { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 18px; }
+    .install-guide h2 { margin: 0; font-size: 18px; }
+    .install-guide header p { max-width: 680px; margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .guide-badge { flex: 0 0 auto; border: 1px solid #bcd0ff; border-radius: 5px; background: var(--blue-soft); color: #1d4ed8; padding: 7px 9px; font-size: 11px; font-weight: 750; }
+    .guide-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; }
+    .guide-card { border: 1px solid var(--line); border-radius: 7px; padding: 15px; background: #fff; }
+    .guide-card h3 { margin: 0 0 10px; font-size: 14px; }
+    .guide-section-tag { display: inline-grid; width: 21px; height: 21px; place-items: center; margin-right: 6px; border-radius: 50%; background: var(--blue-soft); color: var(--blue); font-size: 11px; vertical-align: 1px; }
+    .guide-card h4 { margin: 16px 0 7px; color: #526078; font-size: 11px; letter-spacing: .3px; }
+    .hardware-grid { display: grid; gap: 8px; }
+    .hardware-row { display: grid; grid-template-columns: 100px 1fr; gap: 11px; align-items: start; padding: 10px; border: 1px solid #e3e8ef; border-radius: 6px; background: var(--soft); }
+    .hardware-row strong { color: var(--ink); font-size: 12px; }
+    .hardware-row p { margin: 0; color: #526078; font-size: 11px; line-height: 1.5; }
+    .hardware-row.recommended { border-color: #bcd0ff; background: #f7faff; }
+    .hardware-row.recommended strong { color: var(--blue); }
+    .install-steps { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; counter-reset: install; }
+    .install-steps li { position: relative; min-height: 38px; padding: 9px 10px 9px 43px; border: 1px solid #e3e8ef; border-radius: 6px; color: #455166; font-size: 12px; line-height: 1.5; counter-increment: install; }
+    .install-steps li::before { content: counter(install); position: absolute; top: 9px; left: 10px; display: grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: var(--blue-soft); color: var(--blue); font-size: 11px; font-weight: 800; }
+    .guide-card code { border: 1px solid #dfe6ef; border-radius: 4px; background: #f7f9fc; padding: 1px 4px; color: #334155; font-size: 11px; }
+    .guide-run { grid-column: 1 / -1; }
+    .run-flow { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .run-flow > div { min-height: 76px; padding: 10px; border: 1px solid #e3e8ef; border-radius: 6px; background: var(--soft); color: #526078; font-size: 11px; line-height: 1.45; }
+    .run-flow strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 12px; }
+    .guide-install { grid-column: 1 / -1; }
+    .install-command-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+    .command-block { border: 1px solid #e3e8ef; border-radius: 6px; padding: 10px; background: #fff; }
+    .command-block strong { display: block; margin-bottom: 6px; color: var(--ink); font-size: 12px; }
+    .command-block pre { margin: 0; padding: 9px; overflow: auto; border-radius: 5px; background: #111827; color: #e5edf8; font: 11px/1.5 Consolas, monospace; white-space: pre-wrap; }
+    .command-note { margin: 10px 0 0; color: #526078; font-size: 11px; line-height: 1.55; }
+    .guide-data { grid-column: 1 / -1; }
+    #sidebarDataReadinessHost .guide-data { display: block; margin: 0; padding: 12px; box-shadow: none; }
+    #sidebarDataReadinessHost .guide-data h3 { margin-bottom: 10px; font-size: 12px; }
+    #sidebarDataReadinessHost #trainingReadiness, #sidebarDataReadinessHost .ai-command { display: none; }
+    #sidebarDataReadinessHost .folder-scan { padding: 8px; margin-bottom: 7px; }
+    #sidebarDataReadinessHost .data-check-list { grid-template-columns: 1fr; gap: 6px; }
+    #sidebarDataReadinessHost .data-check-list label { min-height: 32px; padding: 7px 8px; }
+    #sidebarDataReadinessHost .guide-confirm { width: 100%; margin-top: 9px; }
+    .folder-scan { display: block; margin-bottom: 9px; padding: 10px; border: 1px dashed #98a8bb; border-radius: 6px; background: var(--soft); color: #455166; font-size: 11px; cursor: pointer; }
+    .folder-scan strong, .folder-scan span { display: block; }
+    .folder-scan span { margin-top: 4px; color: var(--muted); }
+    .folder-scan input { display: none; }
+    .folder-open { width: 100%; margin-top: 8px; border: 1px solid #bcd0ff; border-radius: 5px; background: #fff; color: #1d4ed8; padding: 7px 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font: inherit; font-size: 11px; font-weight: 750; }
+    .folder-open i { width: 14px; }
+    .data-check-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .data-check-list label { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 8px 10px; border: 1px solid #e3e8ef; border-radius: 6px; background: var(--soft); color: #455166; font-size: 11px; cursor: pointer; }
+    .data-check-list input { accent-color: var(--blue); }
+    .guide-confirm { margin-top: 12px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; padding: 10px 12px; cursor: pointer; font: inherit; font-size: 12px; font-weight: 750; }
+    .guide-confirm:disabled { opacity: .45; cursor: not-allowed; }
+    .ai-command { margin-top: 12px; border: 1px solid #bcd0ff; border-radius: 6px; overflow: hidden; }
+    .ai-command strong { display: block; padding: 9px 11px; background: var(--blue-soft); color: #1d4ed8; font-size: 12px; }
+    .ai-command pre { margin: 0; padding: 12px; overflow: auto; background: #111827; color: #e5edf8; font: 11px/1.55 Consolas, monospace; white-space: pre-wrap; }
+    .bug-log { grid-column: 1 / -1; margin-top: 14px; border: 1px solid #fed7aa; border-radius: 7px; overflow: hidden; }
+    .bug-log h3 { margin: 0; padding: 12px 14px; background: #fff7ed; color: #9a3412; font-size: 14px; }
+    .bug-row { display: grid; grid-template-columns: 185px 1fr 1.25fr; gap: 12px; padding: 11px 14px; border-top: 1px solid #fde7c4; font-size: 11px; line-height: 1.5; }
+    .bug-row strong { color: #7c2d12; }
+    .bug-row span { color: #526078; }
+    .flow-line { position: absolute; height: 2px; background: #aeb8c6; transform-origin: left center; z-index: 0; }
+    .flow-line.arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border-left: 8px solid #aeb8c6; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+    .flow-line.branch { background: #b5a0dd; }
+    .flow-line.branch::after { border-left-color: #b5a0dd; }
+    .node { position: absolute; width: 202px; min-height: 105px; background: #fff; border: 1px solid #cfd6e1; border-radius: 7px; box-shadow: 0 3px 10px rgba(21, 35, 59, .08); padding: 13px; text-align: left; cursor: pointer; z-index: 1; transition: transform .15s, box-shadow .15s, border-color .15s; }
+    .node:hover, .node.selected { transform: translateY(-2px); border-color: var(--blue); box-shadow: 0 8px 18px rgba(37, 99, 235, .16); }
+    .node-top { display: flex; align-items: center; gap: 9px; }
+    .icon { flex: 0 0 auto; width: 31px; height: 31px; border-radius: 6px; display: grid; place-items: center; }
+    .icon svg { width: 17px; height: 17px; }
+    .node-title { font-size: 13px; font-weight: 750; }
+    .node-type { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .node-desc { color: #59667c; font-size: 11.5px; line-height: 1.45; margin-top: 11px; }
+    .input .icon { background: var(--blue-soft); color: var(--blue); }
+    .process .icon { background: var(--teal-soft); color: var(--teal); }
+    .model .icon { background: var(--violet-soft); color: var(--violet); }
+    .check .icon { background: var(--orange-soft); color: var(--orange); }
+    .output .icon { background: var(--green-soft); color: var(--green); }
+    .guard .icon { background: var(--red-soft); color: var(--red); }
+    .node-badge { position: absolute; top: -11px; left: 13px; font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: #fff; border: 1px solid #cfd6e1; color: #667085; }
+    .zoom { position: fixed; bottom: 18px; left: 272px; display: flex; background: #fff; border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 2px 8px rgba(21,35,59,.08); overflow: hidden; }
+    .zoom button { border: 0; width: 34px; height: 34px; background: #fff; color: var(--ink); cursor: pointer; border-right: 1px solid var(--line); display: grid; place-items: center; }
+    .zoom button:last-child { border-right: 0; }
+    .zoom svg { width: 17px; }
+
+    .detail { background: #fff; border-left: 1px solid var(--line); padding: 18px; overflow: auto; }
+    .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 17px; }
+    .detail-header strong { font-size: 14px; }
+    .detail-header button { border: 0; background: var(--soft); width: 28px; height: 28px; border-radius: 5px; cursor: pointer; }
+    .detail-header svg { width: 16px; vertical-align: middle; }
+    .detail-card { border: 1px solid var(--line); border-radius: 7px; padding: 14px; }
+    .detail-icon { width: 37px; height: 37px; display: grid; place-items: center; border-radius: 7px; margin-bottom: 11px; }
+    .detail-icon svg { width: 20px; }
+    .detail-card h2 { font-size: 16px; margin: 0 0 5px; }
+    .detail-card > p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .detail-section { margin-top: 18px; }
+    .detail-section h3 { font-size: 11px; color: var(--muted); letter-spacing: .5px; margin: 0 0 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border: 1px solid var(--line); background: var(--soft); color: #455166; font-size: 11px; border-radius: 4px; padding: 5px 7px; }
+    .notice { margin-top: 18px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 7px; padding: 11px; color: #9a3412; font-size: 12px; line-height: 1.5; }
+    .notice strong { display: block; margin-bottom: 3px; }
+    .studio { position: fixed; inset: 0; z-index: 10; background: #f7f9fc; display: none; flex-direction: column; }
+    .studio.open { display: flex; }
+    .studio-head { height: 64px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 24px; }
+    .studio-title { display: flex; align-items: center; gap: 11px; font-weight: 750; }
+    .studio-title i { color: var(--blue); }
+    .studio-head button { border: 1px solid var(--line); border-radius: 6px; background: #fff; padding: 8px 10px; color: #435168; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+    .studio-head button { order: -1; }
+    .studio-head button i { width: 16px; }
+    .studio-body { max-width: 1180px; width: 100%; margin: 0 auto; padding: 26px; overflow: auto; }
+    .studio-intro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .studio-intro h2 { margin: 0 0 6px; font-size: 21px; }
+    .studio-intro p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .download-all { background: var(--ink); color: #fff; border: 0; border-radius: 6px; padding: 10px 13px; white-space: nowrap; cursor: pointer; font-weight: 650; }
+    .emotion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .emotion-card { border: 1px solid var(--line); border-radius: 7px; background: #fff; padding: 14px; min-height: 180px; }
+    .emotion-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .emotion-name { font-size: 15px; font-weight: 750; display: flex; align-items: center; gap: 8px; }
+    .emotion-dot { width: 10px; height: 10px; border-radius: 50%; }
+    .emotion-card p { font-size: 12px; line-height: 1.55; color: #526078; margin: 12px 0; }
+    .upload-row { display: flex; align-items: center; gap: 8px; }
+    .upload-label { flex: 1; min-width: 0; border: 1px dashed #b6c0cf; background: var(--soft); border-radius: 5px; padding: 8px 9px; font-size: 11.5px; color: #59667c; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .upload-label i { width: 14px; vertical-align: -3px; margin-right: 4px; }
+    .upload-label input { display: none; }
+    .prompt-button { border: 1px solid #bdd0ff; background: var(--blue-soft); color: #1d4ed8; border-radius: 5px; padding: 8px 9px; cursor: pointer; white-space: nowrap; font-size: 11px; font-weight: 700; }
+    .record-state { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+    .record-state span { width: 6px; height: 6px; border-radius: 50%; background: #aeb8c6; }
+    .record-state.ready { color: var(--green); } .record-state.ready span { background: #22c55e; }
+    .studio-guide { margin-top: 18px; border: 1px solid #fed7aa; background: #fff7ed; color: #8a3d13; border-radius: 7px; padding: 12px; font-size: 12px; line-height: 1.55; }
+    .dataset-layout { display: grid; grid-template-columns: minmax(300px, .85fr) minmax(420px, 1.15fr); gap: 18px; }
+    .dataset-card { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 17px; }
+    .dataset-card h2 { margin: 0 0 5px; font-size: 16px; }
+    .dataset-card > p { color: var(--muted); font-size: 12px; line-height: 1.55; margin: 0 0 13px; }
+    .drop-zone { border: 1px dashed #98a8bb; background: var(--soft); min-height: 126px; border-radius: 7px; padding: 18px; display: grid; place-items: center; text-align: center; color: #526078; cursor: pointer; }
+    .drop-zone i { width: 24px; color: var(--blue); margin-bottom: 6px; }
+    .drop-zone strong, .drop-zone span { display: block; font-size: 12px; }
+    .drop-zone span { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .drop-zone input { display: none; }
+    .dataset-status { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); font-size: 11px; }
+    .dataset-status i { width: 14px; color: var(--green); }
+    .transcript-input { width: 100%; min-height: 188px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; color: var(--ink); font-size: 12px; line-height: 1.6; }
+    .transcript-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 9px; }
+    .text-file { color: var(--blue); font-size: 12px; cursor: pointer; font-weight: 650; }
+    .text-file input { display: none; }
+    .segment-button { border: 0; background: var(--blue); color: #fff; border-radius: 6px; padding: 9px 11px; cursor: pointer; font-weight: 700; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .segment-button i { width: 15px; }
+    .segment-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-top: 18px; }
+    .segment-heading h2 { margin-bottom: 0; }
+    .segment-count { color: var(--muted); font-size: 11px; }
+    .segments { border: 1px solid var(--line); border-radius: 7px; margin-top: 10px; overflow: hidden; }
+    .segment-row { display: grid; grid-template-columns: 36px 1fr 30px; align-items: stretch; border-bottom: 1px solid var(--line); background: #fff; }
+    .segment-row:last-child { border-bottom: 0; }
+    .segment-number { display: grid; place-items: center; color: var(--muted); font-size: 11px; background: var(--soft); border-right: 1px solid var(--line); }
+    .segment-row textarea { min-height: 50px; border: 0; resize: vertical; padding: 10px; font: inherit; font-size: 12px; line-height: 1.45; color: #2d3a50; }
+    .segment-delete { border: 0; background: #fff; color: #98a2b3; cursor: pointer; }
+    .segment-delete:hover { color: var(--red); background: var(--red-soft); }
+    .manifest-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+    .manifest-note { font-size: 11px; color: var(--muted); line-height: 1.45; max-width: 430px; }
+    .manifest-actions button { border: 1px solid var(--line); background: #fff; border-radius: 6px; color: #334155; padding: 8px 10px; cursor: pointer; font-size: 12px; font-weight: 650; }
+    .recorder { position: fixed; inset: 0; z-index: 12; background: #f7f9fc; display: none; flex-direction: column; }
+    .recorder.open { display: flex; }
+    .recorder-body { max-width: 1180px; width: 100%; margin: 0 auto; padding: 26px; overflow: auto; display: grid; grid-template-columns: minmax(310px, .8fr) minmax(440px, 1.2fr); gap: 18px; }
+    .record-panel { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 18px; }
+    .record-panel h2 { margin: 0 0 6px; font-size: 16px; }
+    .record-panel > p { margin: 0 0 14px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .environment-list { display: grid; gap: 8px; }
+    .environment-list label { display: flex; align-items: center; gap: 9px; padding: 9px; background: var(--soft); border: 1px solid #e4e8ef; border-radius: 6px; color: #475569; font-size: 12px; cursor: pointer; }
+    .environment-list input { accent-color: var(--blue); }
+    .record-script { width: 100%; min-height: 130px; resize: vertical; border: 1px solid var(--line); border-radius: 6px; padding: 10px; font: inherit; font-size: 12px; line-height: 1.6; }
+    #documentStyle { width: 100%; min-height: 42px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); padding: 9px 12px; font: inherit; font-size: 14px; font-weight: 700; }
+    .script-tools { display: flex; justify-content: flex-end; margin-top: 8px; }
+    .script-tools button { background: var(--ink); border: 0; border-radius: 6px; color: #fff; padding: 8px 10px; cursor: pointer; font-size: 12px; }
+    .line-list { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 7px; }
+    .line-item { width: 100%; display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: #fff; text-align: left; padding: 10px; cursor: pointer; color: #324055; }
+    .line-item:last-child { border-bottom: 0; }
+    .line-item.active { background: var(--blue-soft); }
+    .line-item.done { background: #f4fbf6; }
+    .line-index { font-size: 11px; color: var(--muted); padding-top: 2px; }
+    .line-copy { font-size: 12px; line-height: 1.45; }
+    .line-status { color: var(--muted); font-size: 10px; white-space: nowrap; padding-top: 2px; }
+    .line-item.done .line-status { color: var(--green); font-weight: 700; }
+    .take-stage { min-height: 255px; background: #111827; color: #fff; border-radius: 7px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; }
+    .take-kicker { color: #aab6cb; font-size: 11px; font-weight: 700; letter-spacing: .5px; }
+    .take-text { font-size: 21px; font-weight: 650; line-height: 1.6; max-width: 690px; margin-top: 13px; }
+    .meter { height: 8px; border-radius: 99px; background: #334155; overflow: hidden; margin: 20px 0 7px; }
+    .meter > div { height: 100%; width: 0%; background: #34d399; transition: width .08s linear, background .08s linear; }
+    .meter-label { display: flex; justify-content: space-between; color: #9eabc0; font-size: 10px; }
+    .recorder-controls { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .recorder-controls button { border: 1px solid #d4dae4; background: #fff; color: #334155; border-radius: 6px; min-height: 39px; padding: 0 12px; cursor: pointer; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .recorder-controls button.primary { border-color: #dc2626; background: #dc2626; color: #fff; }
+    .recorder-controls button:disabled { opacity: .45; cursor: not-allowed; }
+    .recorder-controls i { width: 16px; }
+    .record-tip { margin-top: 13px; border-left: 3px solid var(--orange); background: #fffaf2; color: #8a3d13; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+    .take-summary { margin-top: 14px; display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+    .record-mode { display: flex; gap: 7px; margin: 0 0 13px; }
+    .record-mode button { flex: 1; border: 1px solid var(--line); background: #fff; color: #526078; border-radius: 6px; padding: 9px; cursor: pointer; font-size: 12px; font-weight: 700; }
+    .record-mode button.active { border-color: #91b2fb; background: var(--blue-soft); color: #1e4da7; }
+    .checkpoint-list { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+    .checkpoint-list > div { display: grid; grid-template-columns: 65px 1fr; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 11px; color: #566278; }
+    .checkpoint-list > div:last-child { border-bottom: 0; }
+    .checkpoint-list .mark-time { color: var(--blue); font-weight: 700; }
+    .mode-specific[hidden] { display: none !important; }
+    .continuous-guide { border: 1px solid #c7d7fb; background: #f5f8ff; border-radius: 7px; padding: 13px; color: #344f86; font-size: 12px; line-height: 1.6; }
+    .continuous-guide strong { display: block; color: #1e4da7; margin-bottom: 5px; }
+    .continuous-guide ol { margin: 7px 0 0 18px; padding: 0; }
+    .continuous-note { margin-top: 12px; padding: 11px; border-radius: 6px; background: var(--soft); color: #566278; font-size: 12px; line-height: 1.5; }
+    .continuous-segments { margin-top: 11px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+    .continuous-segments div { display: grid; grid-template-columns: 29px 1fr auto; gap: 7px; padding: 8px 9px; border-bottom: 1px solid var(--line); color: #536176; font-size: 11px; line-height: 1.45; }
+    .continuous-segments div:last-child { border-bottom: 0; }
+    .continuous-segments .planned { color: var(--muted); white-space: nowrap; }
+    .continuous-segments .ready { color: var(--green); font-weight: 700; }
+    .composer { position: fixed; inset: 0; z-index: 11; background: #f7f9fc; display: none; flex-direction: column; }
+    .composer.open { display: flex; }
+    .composer-body { max-width: 1180px; width: 100%; margin: 0 auto; padding: 26px; overflow: auto; display: grid; grid-template-columns: minmax(340px, .9fr) minmax(400px, 1.1fr); gap: 20px; }
+    .composer-panel { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 18px; }
+    .composer-panel h2 { font-size: 16px; margin: 0 0 6px; }
+    .composer-panel > p { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 0 16px; }
+    .field-label { display: block; color: #42506a; font-size: 12px; font-weight: 750; margin: 16px 0 8px; }
+    .scene-options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .choice { border: 1px solid var(--line); color: #3e4a60; background: #fff; border-radius: 6px; padding: 10px; text-align: left; cursor: pointer; font-size: 12px; min-height: 58px; }
+    .choice i { width: 16px; color: var(--blue); display: block; margin-bottom: 5px; }
+    .choice.active { background: var(--blue-soft); border-color: #8bb1ff; color: #194cae; font-weight: 700; }
+    .custom-scene { display: flex; gap: 8px; margin-top: 9px; }
+    .custom-scene input { min-width: 0; flex: 1; border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; font: inherit; font-size: 12px; }
+    .custom-scene button { border: 0; border-radius: 6px; background: var(--ink); color: #fff; padding: 0 12px; cursor: pointer; }
+    .select-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .control select { width: 100%; border: 1px solid var(--line); background: #fff; border-radius: 6px; color: var(--ink); padding: 9px 10px; font: inherit; font-size: 12px; }
+    .generate-button { width: 100%; margin-top: 20px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; padding: 11px; font-weight: 750; cursor: pointer; display: flex; justify-content: center; gap: 7px; align-items: center; }
+    .generate-button i { width: 17px; }
+    .draft-meta { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 11px; margin-bottom: 10px; }
+    .draft { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 16px; line-height: 1.75; color: #263249; font-size: 14px; min-height: 240px; white-space: pre-wrap; }
+    .prompt-box { margin-top: 14px; border-left: 3px solid var(--violet); background: #faf7ff; padding: 11px 12px; color: #553493; font-size: 12px; line-height: 1.55; }
+    .prompt-box strong { display: block; margin-bottom: 4px; color: var(--violet); }
+    .draft-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .draft-actions button { border: 1px solid var(--line); border-radius: 6px; background: #fff; color: #354155; padding: 8px 10px; cursor: pointer; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .draft-actions button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .draft-actions i { width: 15px; }
+    @media (max-width: 1050px) { .app { grid-template-columns: 220px 1fr; } .detail { display: none; } .zoom { left: 240px; } }
+    @media (max-width: 700px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } .zoom { left: 18px; } }
+  </style>
+</head>
+<body>
+  <div class="app detail-closed" id="appShell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark"><i data-lucide="audio-lines"></i></div>聲音工作流</div>
+      <div class="project"><div class="eyebrow">WORKFLOW</div><div class="project-title">個人聲音克隆與情緒訓練</div></div>
+      <nav class="nav">
+        <button class="nav-item active"><i data-lucide="workflow"></i>工作流</button>
+        <button class="nav-item" id="openComposer"><i data-lucide="wand-sparkles"></i>稿件生成</button>
+        <button class="nav-item" id="openRecorder"><i data-lucide="mic"></i>錄音室</button>
+        <button class="nav-item"><i data-lucide="history"></i>輸出紀錄</button>
+      </nav>
+      <div id="sidebarDataReadinessHost" aria-label="訓練資料確認"></div>
+      <div class="info-box"><div class="lock"><i data-lucide="shield-check"></i>本人聲音鎖定</div><p>流程內不使用其他人聲、TTS 底音或 RVC 轉換。</p><button class="guide-nav" id="openInstallGuide"><i data-lucide="book-open-check"></i>安裝與配置指南</button></div>
+    </aside>
+    <main>
+      <header class="topbar"><div><h1>個人聲音生成流程</h1><p>從錄音到可調整節奏與情緒的成品</p></div><div class="status"><span></span>LoRA 已完成 400 steps</div></header>
+      <section class="canvas-wrap" id="canvasWrap">
+        <div class="canvas" id="canvas">
+          <section class="workflow-overview" aria-label="錄音與訓練順序">
+            <div class="overview-card overview-action"><div><div class="eyebrow">步驟 1 · 先做</div><strong>生成測試稿件</strong><p>選情境、情緒與長度，確認要錄的內容。</p></div><button id="openComposerOverview"><i data-lucide="wand-sparkles"></i>生成稿件</button></div>
+            <div class="overview-card overview-action"><div><div class="eyebrow">步驟 2</div><strong>帶入錄音室</strong><p>在稿件生成頁按「帶入錄音室」，再逐句或連續錄製。</p></div><button id="openRecorderOverview"><i data-lucide="mic"></i>錄音室</button></div>
+            <div class="overview-card"><div class="eyebrow">步驟 3</div><strong>整理與驗證資料</strong><p>檢查字詞、切段、音量與音檔品質，剔除不完整片段。</p></div>
+            <div class="overview-card"><div class="eyebrow">步驟 4</div><strong>訓練並測試生成</strong><p>VoxCPM 1.5 LoRA step 400，檢查音色、情緒與電子音。</p></div>
+          </section>
+          <div class="flow-line arrow" style="left:220px;top:182px;width:58px"></div>
+          <div class="flow-line arrow" style="left:480px;top:182px;width:58px"></div>
+          <div class="flow-line arrow" style="left:740px;top:182px;width:58px"></div>
+          <div class="flow-line arrow" style="left:998px;top:182px;width:58px"></div>
+          <div class="flow-line branch" style="left:899px;top:235px;width:112px;transform:rotate(90deg)"></div>
+          <div class="flow-line branch" style="left:899px;top:347px;width:260px;transform:rotate(180deg)"></div>
+          <div class="flow-line branch arrow" style="left:639px;top:347px;width:51px;transform:rotate(90deg)"></div>
+          <div class="flow-line arrow" style="left:220px;top:450px;width:58px"></div>
+          <div class="flow-line arrow" style="left:480px;top:450px;width:58px"></div>
+          <div class="flow-line arrow" style="left:740px;top:450px;width:58px"></div>
+          <div class="flow-line arrow" style="left:998px;top:450px;width:58px"></div>
+
+          <button class="node input selected" style="left:18px;top:130px" data-node="recordings"><span class="node-badge">開始</span><div class="node-top"><div class="icon"><i data-lucide="mic"></i></div><div><div class="node-title">錄音室</div><div class="node-type">Recording Studio</div></div></div><div class="node-desc">直接錄製、切段與輸出本人訓練資料。</div></button>
+          <button class="node process" style="left:278px;top:130px" data-node="curate"><div class="node-top"><div class="icon"><i data-lucide="list-checks"></i></div><div><div class="node-title">人工校正資料</div><div class="node-type">Dataset Curation</div></div></div><div class="node-desc">移除錯字、斷字與不完整片段，保留情緒類別。</div></button>
+          <button class="node check" style="left:538px;top:130px" data-node="validate"><div class="node-top"><div class="icon"><i data-lucide="badge-check"></i></div><div><div class="node-title">資料驗證</div><div class="node-type">Validation</div></div></div><div class="node-desc">44.1 kHz 統一取樣，49 段資料逐筆通過檢查。</div></button>
+          <button class="node model" style="left:798px;top:130px" data-node="train"><div class="node-top"><div class="icon"><i data-lucide="brain-circuit"></i></div><div><div class="node-title">VoxCPM 1.5 LoRA</div><div class="node-type">Fine-tuning</div></div></div><div class="node-desc">在 RTX 3080 Ti 上訓練音色與情緒傾向。</div></button>
+          <button class="node output" style="left:1058px;top:130px" data-node="checkpoint"><div class="node-top"><div class="icon"><i data-lucide="save"></i></div><div><div class="node-title">Checkpoint</div><div class="node-type">Model Output</div></div></div><div class="node-desc">每 50 steps 儲存，可從目前權重續訓。</div></button>
+
+          <button class="node input" style="left:18px;top:398px" data-node="script"><span class="node-badge">推論</span><div class="node-top"><div class="icon"><i data-lucide="file-text"></i></div><div><div class="node-title">輸入文稿</div><div class="node-type">Text Input</div></div></div><div class="node-desc">以短句、標點與詞彙調整自然節奏與情緒。</div></button>
+          <button class="node process" style="left:278px;top:398px" data-node="reference"><div class="node-top"><div class="icon"><i data-lucide="waveform"></i></div><div><div class="node-title">本人參考音</div><div class="node-type">Voice Prompt</div></div></div><div class="node-desc">使用清晰的本人聲音，提供音色與說話節奏。</div></button>
+          <button class="node model" style="left:538px;top:398px" data-node="generate"><div class="node-top"><div class="icon"><i data-lucide="sparkles"></i></div><div><div class="node-title">連續語音生成</div><div class="node-type">Inference</div></div></div><div class="node-desc">單次連續生成，避免逐句重餵造成提示殘留。</div></button>
+          <button class="node check" style="left:798px;top:398px" data-node="quality"><div class="node-top"><div class="icon"><i data-lucide="ear"></i></div><div><div class="node-title">聽感檢查</div><div class="node-type">Quality Gate</div></div></div><div class="node-desc">確認像不像本人、語句完整、沒有爆音或電子感。</div></button>
+          <button class="node output" style="left:1058px;top:398px" data-node="export"><div class="node-top"><div class="icon"><i data-lucide="download"></i></div><div><div class="node-title">輸出音檔</div><div class="node-type">WAV Output</div></div></div><div class="node-desc">必要時以 WSOLA 做 1.05x 至 1.10x 無變調加速。</div></button>
+
+          <button class="node guard" style="left:500px;top:590px;width:260px" data-node="guard"><div class="node-top"><div class="icon"><i data-lucide="shield-alert"></i></div><div><div class="node-title">不可使用外部聲音</div><div class="node-type">Hard Constraint</div></div></div><div class="node-desc">不使用其他人聲、TTS 底音、Edge、Melo、OpenVoice 或 RVC 轉換作為音源。</div></button>
+          <section class="install-guide" aria-label="安裝與配置指南">
+            <header><div><h2>安裝與配置指南</h2><p>先依顯示卡選設定，再完成短測試與資料驗證。這份指南採用本人聲音訓練的限制，不使用其他人聲、TTS 底音或轉聲模型補底。</p></div><span class="guide-badge">RTX 3080 Ti 12GB 已實測</span></header>
+            <div class="guide-grid">
+              <section class="guide-card"><h3><span class="guide-section-tag">A</span>先判斷你的配置</h3><div class="hardware-grid"><div class="hardware-row"><strong>無 NVIDIA GPU</strong><p>可用錄音室整理資料，但不建議在本機訓練 VoxCPM LoRA；使用雲端 GPU 前也要確認資料不會外流。</p></div><div class="hardware-row"><strong>6 至 8GB VRAM</strong><p>適合短音檔前處理與較輕量的推理測試。不要直接嘗試 VoxCPM LoRA 訓練，先做模型載入與 1 句推理測試。</p></div><div class="hardware-row recommended"><strong>10 至 12GB VRAM</strong><p>可採用保守 LoRA：<code>batch_size: 1</code>、<code>num_workers: 0</code>、<code>max_batch_tokens: 8192</code>。本專案在 12GB 成功完成 400 steps。</p></div><div class="hardware-row"><strong>16GB 以上 VRAM</strong><p>仍先從 12GB 保守設定跑 2 steps smoke test；確認穩定後才逐一提高 token 上限或訓練長度，不要一次放大所有參數。</p></div></div></section>
+              <section class="guide-card"><h3><span class="guide-section-tag">B</span>一次性安裝</h3><ol class="install-steps"><li>以 <code>nvidia-smi</code> 檢查驅動與 VRAM，再確認 Python 3.10 至 3.12。</li><li>為 VoxCPM 建立獨立 Python 環境，依專案 <code>requirements</code> 安裝；不要直接升級 <code>transformers</code>。</li><li>下載模型到固定資料夾，先用本人參考音與正確逐字稿完成一段推理 smoke test。</li></ol></section>
+              <section class="guide-card guide-run"><h3><span class="guide-section-tag">C</span>每次新資料或新訓練都走這個順序</h3><div class="run-flow"><div><strong>1. 生成稿件</strong>選情境、情緒與長度，確定要錄的內容。</div><div><strong>2. 本人錄音</strong>44.1 kHz、單一說話者、固定距離。</div><div><strong>3. 校正資料</strong>逐字稿完全吻合，刪除底噪、失誤與長靜音。</div><div><strong>4. 驗證清單</strong>確認 manifest 可讀、音檔與文字一一對應。</div><div><strong>5. 2-step 測試</strong>先確認不會 OOM，再分段跑 200 steps。</div><div><strong>6. 聽樣本</strong>檢查音色、缺字、爆音、電子音與回聲。</div></div></section>
+              <section class="guide-card guide-install"><h3><span class="guide-section-tag">D</span>安裝流程</h3><div class="install-command-grid"><div class="command-block"><strong>1. 檢查顯示卡與 Python</strong><pre>nvidia-smi<br>py --version</pre></div><div class="command-block"><strong>2. 建立獨立環境</strong><pre>py -3.11 -m venv work\voxcpm-env<br>.\work\voxcpm-env\Scripts\Activate.ps1<br>python -m pip install --upgrade pip</pre></div><div class="command-block"><strong>3. 安裝 PyTorch 與 VoxCPM</strong><pre>python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121<br>python -m pip install -e .\work\VoxCPM<br>python -m pip install huggingface_hub soundfile</pre></div><div class="command-block"><strong>4. 下載模型並驗證</strong><pre>python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='openbmb/VoxCPM1.5', local_dir='work/models/VoxCPM1.5')"<br>voxcpm --help<br>voxcpm validate --manifest .\work\voxcpm_data\user_voice_clean_emotion_v1\manifest.jsonl</pre></div></div><p class="command-note">CUDA wheel 必須依 NVIDIA 驅動選擇；<code>cu121</code> 是範例。安裝後先跑 2-step smoke test，不要直接開始正式 LoRA 訓練。</p></section>
+              <section class="guide-card guide-data"><h3><span class="guide-section-tag">E</span>確認資料並複製 AI 訓練 Prompt</h3><div class="data-check-list" id="trainingReadiness"><label><input type="checkbox">已確認 NVIDIA GPU 與 CUDA 可用</label><label><input type="checkbox">VoxCPM1.5 模型已完整下載到本機</label><label><input type="checkbox">所有音檔為本人、44.1 kHz、單一說話者</label><label><input type="checkbox">逐字稿已人工校正並與音檔對應</label><label><input type="checkbox">manifest 已通過 <code>voxcpm validate</code></label><label><input type="checkbox">已移除底噪、回聲、爆音與錯讀片段</label></div><div class="ai-command" id="aiTrainingCommand"><strong>交給 AI 的訓練 Prompt</strong><pre>工作目標：只用本人錄音訓練 VoxCPM1.5 LoRA。<br><br>1. 先執行 smoke test：<br>&amp; .\work\voxcpm-env\Scripts\python.exe .\work\VoxCPM\scripts\train_voxcpm_finetune.py --config_path .\work\voxcpm_data\user_voice_clean_emotion_v1\smoke_lora_12gb.yaml<br><br>2. smoke test 成功後，執行正式訓練：<br>&amp; .\work\voxcpm-env\Scripts\python.exe .\work\VoxCPM\scripts\train_voxcpm_finetune.py --config_path .\work\voxcpm_data\user_voice_clean_emotion_v1\train_lora_12gb.yaml<br><br>限制：batch_size=1、num_workers=0、max_batch_tokens=8192、只使用本人聲音。若 OOM，停止並保留 batch_size=1；不要加入外部人聲或改用外部 TTS 底音。每 200 steps 先聽樣本再續訓。</pre></div><button class="guide-confirm" id="buildAiTrainingCommand" disabled>複製 AI 訓練 Prompt</button></section>
+              <section class="bug-log"><h3>已遇到的 Bug 與固定解法</h3><div class="bug-row"><strong>12GB 載入或推理顯存不足</strong><span>同時載入去噪器與主模型會增加顯存壓力。</span><span>12GB 先用 <code>load_denoiser=False</code>，不要開 <code>--denoise</code>；先確認基本推理成功。</span></div><div class="bug-row"><strong>訓練時 CUDA out of memory</strong><span>batch 或音檔 token 過大，顯存會直接爆掉。</span><span>固定 <code>batch_size: 1</code>、<code>num_workers: 0</code>、<code>max_batch_tokens: 8192</code>；只改一個參數後重跑 2 steps。</span></div><div class="bug-row"><strong>模型載入後出現相依套件錯誤</strong><span>隨意升級 Hugging Face 或 <code>transformers</code>，可能和模型程式不相容。</span><span>保留專案 requirements 的版本；發生錯誤時重建獨立環境，不要在工作環境混裝多套語音專案。</span></div><div class="bug-row"><strong>音色不像本人或出現外部腔調</strong><span>混入外部 TTS、RVC 底音或不屬於本人的參考聲音。</span><span>訓練資料與推理參考音只限本人；不要使用 Edge、Melo、OpenVoice 或 RVC 的人聲輸出當基底。</span></div><div class="bug-row"><strong>缺字、電子音、爆音或句子不穩</strong><span>逐字稿錯配、長句過長、收音有回聲，或把不良舊資料混進訓練集。</span><span>先人工校正文字與音檔配對；用完整短句測試，刪除不良片段，先聽 checkpoint 樣本再繼續訓練。</span></div></section>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <aside class="detail" id="detail"><div class="detail-header"><strong>節點資訊</strong><button id="closeDetail" title="關閉"><i data-lucide="x"></i></button></div><div id="detailContent"></div></aside>
+  </div>
+  <section class="studio" id="studio" aria-label="訓練資料匯入">
+    <header class="studio-head"><div class="studio-title"><i data-lucide="folder-up"></i>訓練資料匯入與切句</div><button id="closeStudio"><i data-lucide="arrow-left"></i>回到工作流</button></header>
+    <div class="studio-body">
+      <div class="studio-intro"><div><h2>一個資料夾，一份逐字稿</h2><p>先選取全部錄音檔所在的資料夾，再放入完整逐字稿。系統會建立可修改的切句清單，作為送去對齊和訓練前的資料草稿。</p></div></div>
+      <div class="dataset-layout">
+        <section class="dataset-card"><h2>1. 錄音資料夾</h2><p>可一次選取所有 WAV、MP3、M4A 等錄音檔。檔案只在此頁讀取名稱與數量。</p><label class="drop-zone" for="folderInput"><div><i data-lucide="folder-up"></i><strong>選擇錄音資料夾</strong><span id="folderLabel">尚未選取資料夾</span></div><input id="folderInput" type="file" webkitdirectory directory multiple accept="audio/*"></label><div class="dataset-status" id="folderStatus"><i data-lucide="circle"></i>等待選取資料夾</div></section>
+        <section class="dataset-card"><h2>2. 完整逐字稿</h2><p>貼上錄音對應的全文，或載入一份 TXT。切句後仍可逐句修正、合併或刪除。</p><textarea id="transcriptText" class="transcript-input" placeholder="把完整逐字稿貼在這裡。&#10;&#10;例如：今天，我想和你分享一個觀察。當我們願意慢下來，很多事情就會變得清楚。"></textarea><div class="transcript-tools"><label class="text-file" for="transcriptFile"><i data-lucide="file-up"></i>載入 TXT<input id="transcriptFile" type="file" accept=".txt,text/plain"></label><button class="segment-button" id="segmentText"><i data-lucide="scissors"></i>AI 協助切句</button></div></section>
+      </div>
+      <div class="segment-heading"><div><h2>3. 可編輯切句結果</h2><p>先確認句子內容，再進行音檔對齊。切句只處理文字；長錄音的時間切點會在下一步由語音辨識與靜音偵測決定。</p></div><span class="segment-count" id="segmentCount">尚未切句</span></div>
+      <div class="segments" id="segments"><div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled><i data-lucide="x"></i></button></div></div>
+      <div class="manifest-actions"><div class="manifest-note">下載的是文字 manifest 草稿。音檔欄位會保留為待對齊狀態，避免把句子錯配到錄音檔。</div><button id="downloadManifest"><i data-lucide="download"></i>下載 manifest 草稿</button></div>
+      <div class="studio-guide"><strong>資料品質提醒：</strong>逐字稿的每一個字都會影響模型。錄音如果是一大段，請不要直接假設句子和檔名一一對應；應先利用 VAD/ASR 對齊後，再決定每段音檔要配哪一句文字。</div>
+    </div>
+  </section>
+  <section class="composer" id="composer" aria-label="情境稿件生成">
+    <header class="studio-head"><div class="studio-title"><i data-lucide="wand-sparkles"></i>情境稿件生成</div><button id="closeComposer"><i data-lucide="arrow-left"></i>回到工作流</button></header>
+    <div class="composer-body">
+      <section class="composer-panel"><h2>選擇要測試的情境</h2><p>先選使用場景和情緒，頁面會建立一段適合拿來測試音色、語速與情緒的文稿。</p>
+        <label class="field-label">常用情境</label><div class="scene-options" id="sceneOptions"></div>
+        <label class="field-label" for="customScene">新增情境</label><div class="custom-scene"><input id="customScene" placeholder="例如：博物館導覽開場"><button id="addScene" title="新增情境"><i data-lucide="plus"></i></button></div>
+        <div class="select-row"><div class="control"><label class="field-label" for="emotionSelect">情緒</label><select id="emotionSelect"><option>自然敘述</option><option>好奇探索</option><option>興奮驚喜</option><option>緊張焦急</option><option>堅定命令</option><option>憤怒大吼</option><option>安慰溫柔</option><option>平靜收尾</option></select></div><div class="control"><label class="field-label" for="lengthSelect">文稿長度</label><select id="lengthSelect"><option value="short">約 15 秒</option><option value="medium" selected>約 30 秒</option><option value="long">約 60 秒</option></select></div></div>
+        <button class="generate-button" id="generateDraft"><i data-lucide="sparkles"></i>生成測試文稿</button>
+      </section>
+      <section class="composer-panel"><h2>測試文稿</h2><p>先在這裡決定情境、情緒與長度，確認文稿後才帶入錄音室。</p><div class="draft-meta"><span id="draftScene">科普解說</span><span id="draftLength">約 30 秒</span></div><div class="draft" id="draftText">先選擇情境與情緒，再按下「生成測試文稿」。</div><div class="prompt-box"><strong>對應 AI 提示詞</strong><span id="aiPrompt">生成後會顯示對應的情緒與節奏提示。</span></div><div class="draft-actions"><button class="primary" id="sendDraftToRecorder"><i data-lucide="mic"></i>帶入錄音室</button><button id="copyDraft"><i data-lucide="copy"></i>複製文稿</button><button id="downloadDraft"><i data-lucide="download"></i>下載 TXT</button></div></section>
+    </div>
+  </section>
+  <section class="recorder" id="recorder" aria-label="錄音工作室">
+    <header class="studio-head"><div class="studio-title"><i data-lucide="mic"></i>錄音工作室</div><button id="closeRecorder"><i data-lucide="arrow-left"></i>回到工作流</button></header>
+    <div class="recorder-body">
+      <section class="record-panel"><h2>錄音環境檢查</h2><p>先確認這些項目，能大幅減少回聲、底噪、爆音與距離不一致。</p><div class="environment-list"><label><input type="checkbox">房間安靜，關掉風扇、空調或桌上震動物</label><label><input type="checkbox">麥克風距離固定在約 15 至 20 公分</label><label><input type="checkbox">關掉喇叭，使用耳機避免回授</label><label><input type="checkbox">先試念一句，音量維持在綠色或黃色範圍</label><label><input type="checkbox">不壓低聲音、不刻意捏鼻音，照自然方式說話</label></div></section>
+      <section class="record-panel"><h2 id="recordControlTitle">逐句錄音</h2><p id="recordControlDescription">右側提詞框會逐句顯示文稿；錄完後自動前進。講錯時只需重錄本句。</p><div class="record-mode"><button class="active" data-mode="line"><i data-lucide="list-ordered"></i>逐句錄音</button><button data-mode="continuous"><i data-lucide="timer"></i>連續錄音 + Checkpoint</button></div><div class="take-stage"><div><div class="take-kicker" id="takePosition">第 1 句 / 3 句</div><div class="take-text" id="takeText">今天，我想和你分享一個簡單的觀察。</div></div><div><div class="meter"><div id="meterBar"></div></div><div class="meter-label"><span>安靜</span><span id="micStatus">尚未啟用麥克風</span><span>過大</span></div></div></div><div class="recorder-controls"><button class="primary" id="startTake"><i data-lucide="circle"></i>開始錄本句</button><button id="stopTake" disabled><i data-lucide="square"></i>停止並接受</button><button class="line-mode-only" id="redoTake" disabled><i data-lucide="rotate-ccw"></i>重錄本句</button><button class="continuous-mode-only" id="discardContinuous" hidden><i data-lucide="rotate-ccw"></i>放棄本次錄音</button><button class="continuous-mode-only" id="markCheckpoint" hidden disabled><i data-lucide="flag"></i>標記段落（空白鍵）</button><button id="downloadTakes" disabled><i data-lucide="download"></i>下載已完成音檔</button></div><div class="take-summary"><span id="takeStatus">準備好後開始錄音</span><span id="takeCount">已完成 0 句</span></div><div class="mode-specific continuous-mode-only" id="checkpointArea" hidden><label class="field-label">目前的段落標記</label><div class="checkpoint-list" id="checkpointList"><div><span class="mark-time">--:--</span><span>連續錄音開始後，按空白鍵或按鈕建立段落標記。</span></div></div></div><div class="record-tip" id="recordTip"><strong>講錯的處理：</strong>按「重錄本句」，再從畫面上這一句重新開始。已完成的句子會保留；要回頭補錄時，直接按「重錄本句」即可。</div></section>
+    </div>
+  </section>
+  <section class="guide-overlay" id="installGuide" aria-label="安裝與配置指南">
+    <header class="studio-head"><div class="studio-title"><i data-lucide="book-open-check"></i>安裝與配置指南</div><button id="closeInstallGuide"><i data-lucide="arrow-left"></i>回到工作流</button></header>
+    <div class="guide-body" id="guideBody"></div>
+  </section>
+  <div class="zoom"><button id="zoomOut" title="縮小"><i data-lucide="minus"></i></button><button id="zoomReset" title="重設"><i data-lucide="scan"></i></button><button id="zoomIn" title="放大"><i data-lucide="plus"></i></button></div>
+  <script>
+    const installGuideContent = document.querySelector('.install-guide');
+    const trainingDataContent = document.querySelector('.guide-data');
+    document.getElementById('sidebarDataReadinessHost').appendChild(trainingDataContent);
+    document.getElementById('guideBody').appendChild(installGuideContent);
+    trainingDataContent.querySelector('h3').insertAdjacentHTML('afterend', `
+      <div class="folder-scan"><strong>訓練資料夾</strong><span id="trainingFolderStatus">由錄音室匯出時自動建立</span><button class="folder-open" id="openTrainingFolder" type="button"><i data-lucide="folder-open"></i>開啟資料夾</button></div>
+      <div class="folder-scan"><strong>自動檢查</strong><span id="trainingManifestStatus">等待錄音室建立 manifest.jsonl 並掃描音檔</span></div>
+      <div class="data-check-list auto-data-checks"><label><input id="dataFolderPresent" type="checkbox" disabled>資料夾內已建立可用語音檔</label><label><input id="dataManifestMatch" type="checkbox" disabled>manifest 所列音檔全部存在</label></div>
+    `);
+    const nodes = {
+      recordings: { icon: 'mic', color: 'var(--blue-soft)', ink: 'var(--blue)', title: '錄音室', type: 'Recording Studio', text: '從同一個錄音室選擇文稿、錄製本人聲音、切段並下載音檔與段落標記，作為後續訓練資料。', chips: ['本人聲音', '逐句錄音', '連續錄音', '段落標記'] },
+      curate: { icon: 'list-checks', color: 'var(--teal-soft)', ink: 'var(--teal)', title: '人工校正資料', type: 'Dataset Curation', text: '將自動辨識結果改為人工確認的逐字稿，排除念錯、被切斷、背景干擾或字詞不完整的片段。', chips: ['逐字稿校正', '刪除不完整段落', '保留情緒分類'] },
+      validate: { icon: 'badge-check', color: 'var(--orange-soft)', ink: 'var(--orange)', title: '資料驗證', type: 'Validation', text: '將音檔統一為 44.1 kHz，並用官方驗證程式檢查檔案可讀性、時長、文字與參考音欄位。', chips: ['49 / 49 通過', '約 6 分鐘', '44.1 kHz'] },
+      train: { icon: 'brain-circuit', color: 'var(--violet-soft)', ink: 'var(--violet)', title: 'VoxCPM 1.5 LoRA', type: 'Fine-tuning', text: '以低秩微調同時學習語言模型與聲學解碼器的適配層，保留基礎能力，將音色和表達靠近本人。', chips: ['RTX 3080 Ti 12GB', 'LoRA rank 8', 'LM + DiT'] },
+      checkpoint: { icon: 'save', color: 'var(--green-soft)', ink: 'var(--green)', title: 'Checkpoint', type: 'Model Output', text: '每 50 steps 保存一次訓練狀態。現在使用 step 400，可依聽感從這裡繼續到 600 或 800。', chips: ['step 400', '可續訓', '320 個 LoRA 參數組'] },
+      script: { icon: 'file-text', color: 'var(--blue-soft)', ink: 'var(--blue)', title: '輸入文稿', type: 'Text Input', text: '文字不是單純內容，也決定停頓與情緒。短句和明確動詞比較容易帶出緊張、驚喜、堅定或憤怒。', chips: ['標點控制停頓', '短句提升張力', '中文文稿'] },
+      reference: { icon: 'waveform', color: 'var(--teal-soft)', ink: 'var(--teal)', title: '本人參考音', type: 'Voice Prompt', text: '推論時再次帶入清晰的本人錄音和其正確逐字稿，穩住音色與自然說話速度。', chips: ['n_006.wav', '本人音色', '正確逐字稿'] },
+      generate: { icon: 'sparkles', color: 'var(--violet-soft)', ink: 'var(--violet)', title: '連續語音生成', type: 'Inference', text: '使用訓練後 LoRA 和本人參考音，一次連續生成整段文字，而不是逐句拼接。', chips: ['VoxCPM 1.5', 'LoRA step 400', '連續生成'] },
+      quality: { icon: 'ear', color: 'var(--orange-soft)', ink: 'var(--orange)', title: '聽感檢查', type: 'Quality Gate', text: '以人工聽感決定是否採用。優先檢查音色相似度、字詞完整度、情緒起伏、爆音、電子感與回聲。', chips: ['音色像不像', '語句完整', '電子音', '情緒'] },
+      export: { icon: 'download', color: 'var(--green-soft)', ink: 'var(--green)', title: '輸出音檔', type: 'WAV Output', text: '輸出為 WAV。若需要更快，只在成品後做 1.05x 至 1.10x 的 WSOLA 無變調加速，保留原始檔供比較。', chips: ['WAV 44.1 kHz', 'WSOLA', '1.08x 範例'] },
+      guard: { icon: 'shield-alert', color: 'var(--red-soft)', ink: 'var(--red)', title: '不可使用外部聲音', type: 'Hard Constraint', text: '這是整個流程的硬限制。所有訓練資料、推論參考音與輸出基礎都只能是使用者本人聲音。', chips: ['不使用 Edge', '不使用 Melo', '不使用 OpenVoice', '不使用 RVC'] }
+    };
+    let segmentedSentences = [];
+    function renderSegments() { const container = document.getElementById('segments'); if (!segmentedSentences.length) { container.innerHTML = '<div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled><i data-lucide="x"></i></button></div>'; document.getElementById('segmentCount').textContent = '尚未切句'; lucide.createIcons(); return; } container.innerHTML = segmentedSentences.map((sentence, index) => `<div class="segment-row"><div class="segment-number">${String(index + 1).padStart(2, '0')}</div><textarea data-segment="${index}">${sentence}</textarea><button class="segment-delete" data-delete="${index}" title="刪除這句"><i data-lucide="trash-2"></i></button></div>`).join(''); document.getElementById('segmentCount').textContent = `${segmentedSentences.length} 句，等待音檔對齊`; container.querySelectorAll('[data-segment]').forEach(input => input.addEventListener('input', () => { segmentedSentences[Number(input.dataset.segment)] = input.value.trim(); })); container.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', () => { segmentedSentences.splice(Number(button.dataset.delete), 1); renderSegments(); })); lucide.createIcons(); }
+    document.getElementById('folderInput').addEventListener('change', event => { const files = [...event.target.files].filter(file => file.type.startsWith('audio/')); const name = event.target.files[0]?.webkitRelativePath?.split('/')[0] || '已選取資料夾'; document.getElementById('folderLabel').textContent = `${name} · ${files.length} 個音檔`; document.getElementById('folderStatus').innerHTML = `<i data-lucide="circle-check"></i>已讀取 ${files.length} 個音檔名稱，尚未上傳`; lucide.createIcons(); });
+    document.getElementById('transcriptFile').addEventListener('change', event => { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { document.getElementById('transcriptText').value = reader.result; }; reader.readAsText(file, 'utf-8'); });
+    document.getElementById('segmentText').addEventListener('click', () => { const text = document.getElementById('transcriptText').value.replace(/\r/g, '').trim(); if (!text) return; segmentedSentences = text.replace(/([。！？!?；;])\s*/g, '$1\n').split('\n').map(sentence => sentence.trim()).filter(sentence => sentence.length > 1); renderSegments(); });
+    document.getElementById('downloadManifest').addEventListener('click', () => { const lines = segmentedSentences.map((text, index) => JSON.stringify({ id: String(index + 1).padStart(3, '0'), audio: 'TO_ALIGN_WITH_AUDIO_FOLDER', text, status: 'needs_audio_alignment' })).join('\n'); const blob = new Blob([lines || '{"status":"no_segments_yet"}'], { type: 'application/jsonl;charset=utf-8' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'training_manifest_draft.jsonl'; a.click(); URL.revokeObjectURL(url); });
+    renderSegments();
+    const defaultScenes = [
+      ['科普解說', 'atom'], ['線上教學', 'monitor-play'], ['產品開箱', 'package-open'], ['生活故事', 'book-open'], ['緊急公告', 'siren'], ['鼓勵聽眾', 'heart-handshake']
+    ];
+    let selectedScene = defaultScenes[0][0];
+    const sceneOptions = document.getElementById('sceneOptions');
+    function renderScenes() { sceneOptions.innerHTML = defaultScenes.map(([name, icon]) => `<button class="choice ${name === selectedScene ? 'active' : ''}" data-scene="${name}"><i data-lucide="${icon}"></i>${name}</button>`).join(''); sceneOptions.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => { selectedScene = b.dataset.scene; renderScenes(); })); lucide.createIcons(); }
+    const sceneContent = {
+      '科普解說': ['今天，我們要從一個看起來很普通的現象開始。你可能每天都會遇到它，卻很少停下來想：它為什麼會發生？當我們把問題拆開來看，就會發現答案其實藏在幾個非常簡單的原理裡。接下來，讓我們一步一步把它弄清楚。', '像在解釋有趣的科學現象，資訊清楚、有節奏，重點詞略微加強。'],
+      '線上教學': ['現在先不用急著記筆記，跟著我做就好。第一步，請把注意力放在最關鍵的地方；第二步，確認你看到的結果和範例一樣。只要掌握這兩個動作，後面的操作就會順很多。', '像耐心教學，指令清楚，步驟之間留出自然停頓。'],
+      '產品開箱': ['拿到這個東西的第一眼，我注意到的是它的細節。它沒有用很複雜的方式吸引你，而是把真正需要的地方做得很到位。接下來，我想實際試給你看，看看它在日常使用時到底表現如何。', '像真實開箱分享，語氣自然，有一點期待感，避免廣告式誇張。'],
+      '生活故事': ['那天原本只是很平常的一天。我照著熟悉的路往前走，心裡還在想著待會要完成的事情。可是，當我停下來看見眼前的畫面時，忽然覺得有些事情也許可以慢一點處理。', '像和朋友說一段親身故事，畫面感自然，節奏不急。'],
+      '緊急公告': ['請先注意，現在最重要的是保持冷靜。請依照指示往安全的位置移動，不要停下來圍觀，也不要回頭拿物品。只要每個人都照著步驟做，現場就能更快恢復安全。', '清楚、有權威感、稍快但不慌亂。每個指令都要聽得懂。'],
+      '鼓勵聽眾': ['你不需要一開始就做得很好。現在覺得困難，並不代表你走錯了路。先把眼前這一步走穩，再給自己一點時間。回頭看的時候，你會發現自己其實已經比想像中前進得更遠。', '真誠、有支持感，語速略慢，重點詞溫和加強。']
+    };
+    const emotionStyle = {
+      '自然敘述': ['語氣自然清楚，像平常和人說話。', ''], '好奇探索': ['帶著好奇感，重點處語調微微上揚。', '你有沒有想過，'], '興奮驚喜': ['用明亮、真心驚喜的語氣，情緒在後段提高。', '等等，原來答案是這樣！'], '緊張焦急': ['前段帶有急迫感，後段保持穩定指引。', '時間不多了，'], '堅定命令': ['低而穩、重音明確，聽起來有把握。', '現在，請先記住這件事：'], '憤怒大吼': ['強烈憤怒、短句有壓力，字詞仍清楚。', '我說，夠了！'], '安慰溫柔': ['溫柔、放慢、帶著支持感。', '沒關係，'], '平靜收尾': ['平靜放鬆，停頓柔和，尾音自然落下。', '現在，慢慢吸一口氣。']
+    };
+    function makeDraft() { const emotion = document.getElementById('emotionSelect').value; const length = document.getElementById('lengthSelect').value; const [base, basePrompt] = sceneContent[selectedScene] || [`今天，我想和你分享一件和「${selectedScene}」有關的事。當我們願意先停下來觀察，就能找到比較清楚的方向。接下來，讓我們一步一步把眼前的事情做好。`, '貼近使用者指定的情境，自然清楚地說話。']; const [style, opener] = emotionStyle[emotion]; const lead = opener ? `${opener}\n` : ''; const closing = emotion === '憤怒大吼' ? '不要再拖延了，現在就開始！' : emotion === '興奮驚喜' ? '而最令人期待的是，這才只是開始！' : emotion === '安慰溫柔' ? '你可以慢慢來，我們會在這裡。' : '這就是今天想和你分享的重點。'; let draft = `${lead}${base}\n\n${closing}`; if (length === 'short') draft = `${lead}${base.split('。').slice(0, 3).join('。')}。`; if (length === 'long') draft += `\n\n當你下一次遇到類似的情況，不妨再回想一次剛才的步驟。你不必一次把所有問題解決，只要先找到最值得處理的那一件事。每一個小小的選擇，都會慢慢帶你走向更清楚的方向。`; document.getElementById('draftText').textContent = draft; document.getElementById('aiPrompt').textContent = `${style} 情境是「${selectedScene}」。${basePrompt}`; document.getElementById('draftScene').textContent = `${selectedScene} · ${emotion}`; document.getElementById('draftLength').textContent = length === 'short' ? '約 15 秒' : length === 'long' ? '約 60 秒' : '約 30 秒'; }
+    document.getElementById('addScene').addEventListener('click', () => { const input = document.getElementById('customScene'); const value = input.value.trim(); if (!value || defaultScenes.some(([name]) => name === value)) return; defaultScenes.push([value, 'plus-circle']); selectedScene = value; input.value = ''; renderScenes(); });
+    document.getElementById('generateDraft').addEventListener('click', makeDraft);
+    document.getElementById('sendDraftToRecorder').addEventListener('click', () => { const text = document.getElementById('draftText').textContent; if (text.startsWith('先選擇')) return; prepareRecordDocument(text, document.getElementById('draftScene').textContent); document.getElementById('takeStatus').textContent = '稿件已帶入，可選擇逐句或連續錄音'; document.getElementById('composer').classList.remove('open'); document.getElementById('recorder').classList.add('open'); });
+    document.getElementById('copyDraft').addEventListener('click', async () => { const text = document.getElementById('draftText').textContent; if (text.startsWith('先選擇')) return; await navigator.clipboard.writeText(text); document.getElementById('copyDraft').innerHTML = '<i data-lucide="check"></i>已複製'; lucide.createIcons(); });
+    document.getElementById('downloadDraft').addEventListener('click', () => { const text = document.getElementById('draftText').textContent; if (text.startsWith('先選擇')) return; const blob = new Blob([`${document.getElementById('draftScene').textContent}\n\n${text}\n\nAI 提示詞：\n${document.getElementById('aiPrompt').textContent}`], {type: 'text/plain;charset=utf-8'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = '語音測試文稿.txt'; a.click(); URL.revokeObjectURL(url); });
+    document.getElementById('openComposer').addEventListener('click', () => document.getElementById('composer').classList.add('open'));
+    document.getElementById('closeComposer').addEventListener('click', () => document.getElementById('composer').classList.remove('open'));
+    document.getElementById('openInstallGuide').addEventListener('click', () => document.getElementById('installGuide').classList.add('open'));
+    document.getElementById('closeInstallGuide').addEventListener('click', () => document.getElementById('installGuide').classList.remove('open'));
+    const readinessChecks = [...document.querySelectorAll('#trainingReadiness input[type="checkbox"]')];
+    const buildAiTrainingCommand = document.getElementById('buildAiTrainingCommand');
+    const aiTrainingCommand = document.getElementById('aiTrainingCommand');
+    const trainingFolderStatus = document.getElementById('trainingFolderStatus');
+    const trainingManifestStatus = document.getElementById('trainingManifestStatus');
+    const dataFolderPresent = document.getElementById('dataFolderPresent');
+    const dataManifestMatch = document.getElementById('dataManifestMatch');
+    function markTrainingFolderReady(audioCount) {
+      dataFolderPresent.checked = audioCount > 0;
+      dataManifestMatch.checked = audioCount > 0;
+      trainingFolderStatus.textContent = audioCount ? `已自動建立訓練資料夾，含 ${audioCount} 個音檔` : '等待錄音室匯出音檔';
+      trainingManifestStatus.textContent = audioCount ? `已建立 manifest.jsonl，${audioCount} 個音檔已完成對應` : '等待自動建立 manifest.jsonl';
+      updateTrainingReadiness();
+    }
+    document.getElementById('openTrainingFolder').addEventListener('click', async () => {
+      try {
+        const response = await fetch('/api/open-training-folder', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to open folder');
+        trainingFolderStatus.textContent = '已在 Windows 檔案總管開啟訓練資料夾';
+      } catch (error) {
+        trainingFolderStatus.textContent = '請從本機服務開啟此頁，才能在檔案總管顯示資料夾';
+      }
+    });
+    function updateTrainingReadiness() { const ready = dataFolderPresent.checked && dataManifestMatch.checked; buildAiTrainingCommand.disabled = !ready; }
+    readinessChecks.forEach(check => check.addEventListener('change', updateTrainingReadiness));
+    buildAiTrainingCommand.addEventListener('click', async () => {
+      const prompt = aiTrainingCommand.querySelector('pre').innerHTML.replace(/<br\s*\/?\s*>/gi, '\n').replace(/&amp;/g, '&');
+      await navigator.clipboard.writeText(prompt);
+      buildAiTrainingCommand.textContent = '已複製 AI 訓練 Prompt';
+      window.setTimeout(() => { buildAiTrainingCommand.textContent = '複製 AI 訓練 Prompt'; }, 1600);
+    });
+    let recordingLines = [];
+    let activeLine = 0;
+    let completedTakes = new Map();
+    let micStream = null;
+    let mediaRecorder = null;
+    let micContext = null;
+    let micAnalyser = null;
+    let meterFrame = null;
+    let currentChunks = [];
+    let acceptCurrentTake = false;
+    let recordMode = 'line';
+    let continuousMarks = [];
+    let continuousStartedAt = 0;
+    let continuousWav = null;
+    let continuousSegments = [];
+    let recordingDocument = '';
+    let recordingStyle = '';
+    const continuousTemplates = {
+      '教育講解': '今天，我們先從最基本的概念開始。只要把這個核心想清楚，後面的內容就會容易理解很多。\n\n接下來，請注意這個步驟。不要急著一次做到完全正確，先按照順序完成，再回頭檢查細節。\n\n最後，讓我們把今天的重點整理一次。理解原理之後，你就能把它用在更多不同的情況。',
+      '科普介紹': '你有沒有想過，一個平常看起來很普通的現象，背後其實藏著什麼原因？今天，我們就從這個問題開始。\n\n當我們把現象拆開來觀察，就會發現它和幾個簡單的條件有關。這些條件彼此影響，最後形成了我們看到的結果。\n\n科學最有趣的地方，就是把好奇變成可以驗證的答案。下次遇到類似現象時，你也可以試著問一問：它為什麼會發生？',
+      '輕鬆聊天': '今天想跟你聊一件很簡單的事。有時候，我們以為一定要做很多事情，才算有進步。\n\n可是後來我發現，真正讓人走得更遠的，往往不是一次做得多厲害，而是每天都有一點點持續的動作。\n\n所以如果你今天有點累，也沒關係。先把最重要的一件事做好，其他的明天再慢慢處理。',
+      '故事敘述': '那天原本只是很平常的一天。我照著熟悉的路往前走，心裡還在想著待會要完成的事情。\n\n可是，當我停下來看見眼前的畫面時，忽然覺得有些事情也許可以慢一點處理。原來，我一直忽略了一個很重要的細節。\n\n後來我才明白，改變不一定從很大的決定開始。有時候，只是願意停下來看一眼，就足夠了。',
+      '產品說明': '今天要介紹的重點，不是規格表上最吸引人的數字，而是它在日常使用時到底能不能幫上忙。\n\n先看最常用的功能。它把操作流程整理得很直接，所以第一次使用時不需要花太多時間摸索。\n\n最後，我想說的是，好的工具不一定讓事情變得華麗，但會讓你願意一直使用下去。',
+      '簡報演講': '各位好，今天我想用幾分鐘，說明我們目前最重要的問題，以及接下來要採取的方向。\n\n第一，我們已經確認了影響結果的關鍵因素。接下來要做的，不是再增加更多工作，而是把資源集中在最有效的地方。\n\n最後，我希望大家帶走一個觀念：只要方向一致，並且持續執行，我們就能把目標一步一步完成。'
+    };
+    function prepareRecordDocument(text = recordingDocument, style = recordingStyle) { recordingDocument = text.replace(/\r/g, '').trim(); recordingStyle = style; recordingLines = recordingDocument.replace(/([。！？!?；;])\s*/g, '$1\n').split('\n').map(line => line.trim()).filter(line => line.length > 1); continuousSegments = recordingDocument.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean); if (continuousSegments.length < 2 && recordingDocument) continuousSegments = [...recordingLines]; activeLine = 0; completedTakes = new Map(); continuousMarks = []; continuousWav = null; renderCheckpoints(); updateRecorderStage(); }
+    function updateRecorderStage() { const continuous = recordMode === 'continuous'; const currentSegment = continuousSegments[continuousMarks.length]; const line = continuous ? (currentSegment || (continuousSegments.length ? '所有文件段落都已標記完成。請停止並接受錄音。' : '請先到稿件生成完成文稿，再帶入錄音室。')) : (recordingLines[activeLine] || '請先到稿件生成完成文稿，再帶入錄音室。'); document.getElementById('takeText').textContent = line; document.getElementById('takePosition').textContent = continuous ? (continuousSegments.length ? `連續文件 · 第 ${Math.min(continuousMarks.length + 1, continuousSegments.length)} 段 / ${continuousSegments.length} 段` : '等待稿件生成') : (recordingLines.length ? `第 ${activeLine + 1} 句 / ${recordingLines.length} 句` : '等待稿件生成'); document.getElementById('takeCount').textContent = continuous ? (continuousWav ? `連續錄音已完成 · ${continuousMarks.length}/${continuousSegments.length} 段` : `${continuousMarks.length}/${continuousSegments.length} 段已標記`) : `已完成 ${completedTakes.size} 句`; document.getElementById('downloadTakes').disabled = continuous ? !continuousWav : completedTakes.size === 0; }
+    function setRecordButtons({ recording = false, hasTake = false } = {}) { const continuous = recordMode === 'continuous'; document.getElementById('startTake').disabled = recording || (!continuous && !recordingLines.length); document.getElementById('stopTake').disabled = !recording; document.getElementById('redoTake').disabled = !recording && !hasTake; document.getElementById('discardContinuous').disabled = !recording; document.getElementById('markCheckpoint').disabled = !recording || !continuous; }
+    function drawMeter() { if (!micAnalyser) return; const samples = new Uint8Array(micAnalyser.fftSize); micAnalyser.getByteTimeDomainData(samples); const rms = Math.sqrt(samples.reduce((sum, value) => sum + ((value - 128) / 128) ** 2, 0) / samples.length); const percent = Math.min(100, Math.round(rms * 300)); const bar = document.getElementById('meterBar'); bar.style.width = `${percent}%`; bar.style.background = percent > 86 ? '#f87171' : percent > 64 ? '#fbbf24' : '#34d399'; meterFrame = requestAnimationFrame(drawMeter); }
+    async function ensureMicrophone() { if (micStream) return; if (!navigator.mediaDevices?.getUserMedia) throw new Error('這個瀏覽器不支援麥克風錄音。請用 Chrome 或 Edge 開啟此頁。'); micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); micContext = new (window.AudioContext || window.webkitAudioContext)(); const source = micContext.createMediaStreamSource(micStream); micAnalyser = micContext.createAnalyser(); micAnalyser.fftSize = 1024; source.connect(micAnalyser); document.getElementById('micStatus').textContent = '麥克風已啟用'; drawMeter(); }
+    function encodeWav(audioBuffer) { const channels = audioBuffer.numberOfChannels; const frames = audioBuffer.length; const buffer = new ArrayBuffer(44 + frames * channels * 2); const view = new DataView(buffer); const write = (offset, text) => [...text].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0))); write(0, 'RIFF'); view.setUint32(4, 36 + frames * channels * 2, true); write(8, 'WAVE'); write(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, channels, true); view.setUint32(24, audioBuffer.sampleRate, true); view.setUint32(28, audioBuffer.sampleRate * channels * 2, true); view.setUint16(32, channels * 2, true); view.setUint16(34, 16, true); write(36, 'data'); view.setUint32(40, frames * channels * 2, true); let offset = 44; const channelData = Array.from({ length: channels }, (_, i) => audioBuffer.getChannelData(i)); for (let frame = 0; frame < frames; frame++) { for (let channel = 0; channel < channels; channel++) { const sample = Math.max(-1, Math.min(1, channelData[channel][frame])); view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true); offset += 2; } } return new Blob([buffer], { type: 'audio/wav' }); }
+    async function toWav(blob) { const array = await blob.arrayBuffer(); const context = new (window.AudioContext || window.webkitAudioContext)(); const decoded = await context.decodeAudioData(array); const wav = encodeWav(decoded); await context.close(); return { wav, duration: decoded.duration }; }
+    async function saveCurrentTake(blob) { const { wav } = await toWav(blob); completedTakes.set(activeLine, wav); const next = recordingLines.findIndex((_, index) => index > activeLine && !completedTakes.has(index)); if (next !== -1) activeLine = next; updateRecorderStage(); document.getElementById('takeStatus').textContent = next !== -1 ? '本句已接受，提詞框已切換到下一句' : '本句已接受，所有句子都已完成'; setRecordButtons({ hasTake: completedTakes.has(activeLine) }); }
+    function formatTime(milliseconds) { const total = Math.max(0, Math.round(milliseconds / 1000)); return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`; }
+    function renderCheckpoints() { const list = document.getElementById('checkpointList'); if (!continuousSegments.length) { list.innerHTML = '<div><span class="mark-time">--:--</span><span>先建立文件段落，再開始連續錄音。</span></div>'; return; } list.innerHTML = continuousSegments.map((segment, index) => `<div><span class="mark-time">${index < continuousMarks.length ? formatTime(continuousMarks[index].at) : '--:--'}</span><span>第 ${index + 1} 段 · ${index < continuousMarks.length ? '已完成 checkpoint' : '等待你講完後標記'}</span></div>`).join(''); }
+    function setRecordMode(mode) { if (mediaRecorder?.state === 'recording') return; recordMode = mode; const continuous = mode === 'continuous'; document.querySelectorAll('[data-mode]').forEach(button => button.classList.toggle('active', button.dataset.mode === mode)); document.querySelectorAll('.line-mode-only').forEach(element => element.hidden = continuous); document.querySelectorAll('.continuous-mode-only').forEach(element => element.hidden = !continuous); document.getElementById('startTake').innerHTML = continuous ? '<i data-lucide="circle"></i>開始連續錄音' : '<i data-lucide="circle"></i>開始錄本句'; document.getElementById('recordControlTitle').textContent = continuous ? '連續錄音 + Checkpoint' : '逐句錄音'; document.getElementById('recordControlDescription').textContent = continuous ? '這份文稿已有固定段數。每講完一段，按空白鍵或「標記段落」進到下一段。' : '右側提詞框會逐句顯示文稿；錄完後自動前進。講錯時只需重錄本句。'; document.getElementById('recordTip').innerHTML = continuous ? '<strong>Checkpoint 的意思：</strong>每一個標記都對應一段文稿。講完一段按空白鍵或按鈕，然後照常繼續下一段；第 N 次標記就是第 N 段的結束時間。' : '<strong>講錯的處理：</strong>按「重錄本句」，再從畫面上的目前句子重新開始。已完成的句子會保留。'; updateRecorderStage(); setRecordButtons({ hasTake: completedTakes.has(activeLine) }); lucide.createIcons(); }
+    async function startContinuousRecording() { if (!continuousSegments.length) { prepareRecordDocument(); if (!continuousSegments.length) { document.getElementById('takeStatus').textContent = '請先在左側確認文稿，建立段落後再開始。'; return; } } try { await ensureMicrophone(); const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : ''; mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : undefined); currentChunks = []; acceptCurrentTake = false; continuousMarks = []; continuousWav = null; continuousStartedAt = performance.now(); renderCheckpoints(); mediaRecorder.ondataavailable = event => { if (event.data.size) currentChunks.push(event.data); }; mediaRecorder.onstop = async () => { const blob = new Blob(currentChunks, { type: mediaRecorder.mimeType || 'audio/webm' }); if (acceptCurrentTake && blob.size) { document.getElementById('takeStatus').textContent = '正在將連續錄音轉成 WAV...'; const result = await toWav(blob); continuousWav = result.wav; renderCheckpoints(); updateRecorderStage(); document.getElementById('takeStatus').textContent = continuousMarks.length === continuousSegments.length ? '連續錄音已接受，所有文件段落都有標記' : `連續錄音已接受，但只標記 ${continuousMarks.length}/${continuousSegments.length} 段`; } else { continuousMarks = []; renderCheckpoints(); document.getElementById('takeStatus').textContent = '已放棄本次連續錄音，可重新開始'; } setRecordButtons(); }; mediaRecorder.start(); document.getElementById('takeStatus').textContent = `正在錄第 1/${continuousSegments.length} 段，講完後按空白鍵`; setRecordButtons({ recording: true }); updateRecorderStage(); } catch (error) { document.getElementById('takeStatus').textContent = `無法啟用麥克風：${error.message}`; } }
+    function markCheckpoint() { if (recordMode !== 'continuous' || mediaRecorder?.state !== 'recording') return; if (continuousMarks.length >= continuousSegments.length) { document.getElementById('takeStatus').textContent = '所有文件段落都已標記，請停止並接受錄音。'; return; } continuousMarks.push({ at: performance.now() - continuousStartedAt }); renderCheckpoints(); updateRecorderStage(); document.getElementById('takeStatus').textContent = continuousMarks.length === continuousSegments.length ? '所有段落已標記，現在可以停止並接受錄音' : `第 ${continuousMarks.length} 段已標記，請繼續第 ${continuousMarks.length + 1} 段`; }
+    async function startLineRecording() { if (recordMode === 'continuous') return startContinuousRecording(); try { await ensureMicrophone(); const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : ''; mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : undefined); currentChunks = []; acceptCurrentTake = false; mediaRecorder.ondataavailable = event => { if (event.data.size) currentChunks.push(event.data); }; mediaRecorder.onstop = async () => { const blob = new Blob(currentChunks, { type: mediaRecorder.mimeType || 'audio/webm' }); if (acceptCurrentTake && blob.size) { document.getElementById('takeStatus').textContent = '正在將本句轉成 WAV...'; await saveCurrentTake(blob); } else { document.getElementById('takeStatus').textContent = '已放棄這次錄音，請重新錄本句'; setRecordButtons({ hasTake: completedTakes.has(activeLine) }); } }; mediaRecorder.start(); document.getElementById('takeStatus').textContent = '正在錄音，講錯可按「重錄本句」'; setRecordButtons({ recording: true }); } catch (error) { document.getElementById('takeStatus').textContent = `無法啟用麥克風：${error.message}`; } }
+    function stopLineRecording(accept) { if (!mediaRecorder || mediaRecorder.state !== 'recording') return; acceptCurrentTake = accept; mediaRecorder.stop(); setRecordButtons(); }
+    document.getElementById('startTake').addEventListener('click', startLineRecording);
+    document.getElementById('stopTake').addEventListener('click', () => stopLineRecording(true));
+    document.getElementById('redoTake').addEventListener('click', () => { if (recordMode === 'continuous') { if (mediaRecorder?.state === 'recording') stopLineRecording(false); return; } if (mediaRecorder?.state === 'recording') { stopLineRecording(false); return; } completedTakes.delete(activeLine); updateRecorderStage(); startLineRecording(); });
+    document.getElementById('discardContinuous').addEventListener('click', () => { if (mediaRecorder?.state === 'recording') stopLineRecording(false); });
+    document.getElementById('markCheckpoint').addEventListener('click', markCheckpoint);
+    document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => setRecordMode(button.dataset.mode)));
+    document.addEventListener('keydown', event => { const tag = document.activeElement?.tagName; if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return; if (event.code === 'Space' && recordMode === 'continuous' && mediaRecorder?.state === 'recording' && document.getElementById('recorder').classList.contains('open')) { event.preventDefault(); markCheckpoint(); } });
+    document.getElementById('downloadTakes').addEventListener('click', () => { if (recordMode === 'continuous' && continuousWav) { const wavUrl = URL.createObjectURL(continuousWav); const wavLink = document.createElement('a'); wavLink.href = wavUrl; wavLink.download = 'continuous_recording.wav'; wavLink.click(); setTimeout(() => URL.revokeObjectURL(wavUrl), 1000); const markerBlob = new Blob([JSON.stringify({ style: recordingStyle, checkpoints: continuousSegments.map((text, index) => ({ segment: index + 1, text, end_seconds: continuousMarks[index] ? Number((continuousMarks[index].at / 1000).toFixed(3)) : null, status: continuousMarks[index] ? 'marked' : 'not_marked' })) }, null, 2)], { type: 'application/json;charset=utf-8' }); setTimeout(() => { const markerUrl = URL.createObjectURL(markerBlob); const markerLink = document.createElement('a'); markerLink.href = markerUrl; markerLink.download = 'continuous_checkpoints.json'; markerLink.click(); setTimeout(() => URL.revokeObjectURL(markerUrl), 1000); }, 220); return; } [...completedTakes.entries()].sort(([a], [b]) => a - b).forEach(([index, wav], order) => setTimeout(() => { const url = URL.createObjectURL(wav); const a = document.createElement('a'); a.href = url; a.download = `take_${String(index + 1).padStart(3, '0')}.wav`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, order * 220)); });
+    document.getElementById('downloadTakes').addEventListener('click', () => {
+      const audioCount = recordMode === 'continuous' ? (continuousWav ? 1 : 0) : completedTakes.size;
+      if (audioCount) markTrainingFolderReady(audioCount);
+    });
+    document.getElementById('openRecorder').addEventListener('click', () => document.getElementById('recorder').classList.add('open'));
+    document.getElementById('openRecorderOverview').addEventListener('click', () => document.getElementById('recorder').classList.add('open'));
+    document.getElementById('openComposerOverview').addEventListener('click', () => document.getElementById('composer').classList.add('open'));
+    document.getElementById('closeRecorder').addEventListener('click', () => { document.getElementById('recorder').classList.remove('open'); if (mediaRecorder?.state === 'recording') stopLineRecording(false); });
+    prepareRecordDocument();
+    setRecordMode('line');
+    renderScenes();
+    const appShell = document.getElementById('appShell');
+    const detail = document.getElementById('detailContent');
+    function showNode(key) {
+      const n = nodes[key];
+      appShell.classList.remove('detail-closed');
+      detail.innerHTML = `<div class="detail-card"><div class="detail-icon" style="background:${n.color};color:${n.ink}"><i data-lucide="${n.icon}"></i></div><h2>${n.title}</h2><p>${n.type}</p><div class="detail-section"><h3>流程說明</h3><p>${n.text}</p></div><div class="detail-section"><h3>目前設定</h3><div class="chips">${n.chips.map(c => `<span class="chip">${c}</span>`).join('')}</div></div></div>${key === 'guard' ? '<div class="notice"><strong>限制已啟用</strong>這個限制存在於資料選用、訓練與推論的每一個階段。</div>' : ''}`;
+      lucide.createIcons();
+      document.querySelectorAll('.node').forEach(el => el.classList.toggle('selected', el.dataset.node === key));
+    }
+    document.querySelectorAll('.node').forEach(node => node.addEventListener('click', () => { showNode(node.dataset.node); if (node.dataset.node === 'recordings') document.getElementById('recorder').classList.add('open'); }));
+    document.getElementById('closeDetail').addEventListener('click', () => { appShell.classList.add('detail-closed'); document.querySelectorAll('.node').forEach(el => el.classList.remove('selected')); });
+    let zoom = 1;
+    const canvas = document.getElementById('canvas');
+    function applyZoom() { canvas.style.transform = `scale(${zoom})`; canvas.style.transformOrigin = 'top left'; document.getElementById('canvasWrap').style.setProperty('min-height', `${760 * zoom}px`); }
+    document.getElementById('zoomIn').onclick = () => { zoom = Math.min(1.3, zoom + .1); applyZoom(); };
+    document.getElementById('zoomOut').onclick = () => { zoom = Math.max(.7, zoom - .1); applyZoom(); };
+    document.getElementById('zoomReset').onclick = () => { zoom = 1; applyZoom(); };
+    document.querySelectorAll('.node').forEach(el => el.classList.remove('selected'));
+    lucide.createIcons();
+  </script>
+</body>
+</html>

@@ -53,7 +53,7 @@ Conservative hardware policy:
 Run commands from the workspace root:
 
 ```powershell
-Set-Location "C:\Users\user\Documents\Codex\2026-07-23\new-chat"
+Set-Location "<workspace folder>"
 ```
 
 Important paths:
@@ -69,22 +69,33 @@ outputs\                                           # probes, scripts, and logs
 
 ## Local Workflow Page
 
-The `開啟資料夾` button must be served locally so it can ask Windows to launch
-File Explorer. Opening `voice-workflow\index.html` through `file://` can only
-show a folder as a browser page and cannot run `explorer.exe`.
-
-Start the local companion from the workspace root:
+Run these commands from the cloned repository. Creating projects, saving audio
+and opening folders require the local server.
 
 ```powershell
-py voice-workflow\server.py
+py -m pip install numpy scipy
+py server.py
 ```
 
-Then open http://127.0.0.1:8765/ . The button is intentionally limited to the
-fixed training audio directory:
+Open http://127.0.0.1:8765/. In the project picker, choose **新增專案** to create
+a project, or use the dropdown to switch. Each project has its own drafts,
+recording batches, and prepared training datasets. Open the recording studio,
+save the recording, then listen to the saved clips and confirm their transcripts
+before preparing the training manifest.
 
-```text
-work\voxcpm_data\user_voice_clean_emotion_v1\wavs
+The default data directory is `voice-training-data/`. The built-in **原專案**
+uses its root. Named projects are stored under `voice-training-data/projects/`.
+If you already have a local Voice Workflow data directory, point the server to
+that folder to reuse your projects and recordings.
+
+```powershell
+py server.py --port 18766 --data-dir ".\voice-training-data"
 ```
+
+The default project can still open the old training folder at
+`../work/voxcpm_data/user_voice_clean_emotion_v1/wavs` if it has no local
+training clips and that folder exists. Training data, audio and checkpoints
+should be kept on your machine.
 
 ## Install Commands (Windows PowerShell)
 
@@ -225,7 +236,7 @@ work\voxcpm_checkpoints\user_voice_clean_emotion_lora_v1\step_0000400
 5. Keep the original WAV. If a faster final deliverable is needed, make a
    separate 1.05x to 1.10x WSOLA copy without changing pitch.
 
-This workspace includes inference examples under `outputs\`, including:
+This workspace includes inference examples under `outputs`, including:
 
 ```text
 outputs\probe_voxcpm15.py
@@ -240,7 +251,7 @@ outputs\synthesize_voxcpm15_lora_emotion.py
 | CUDA out of memory during inference | Denoiser and base model consume too much of 12 GB VRAM | Set `load_denoiser=False` or use the CLI `--no-denoiser`. Do not enable `--denoise` for the 44.1 kHz path. |
 | CUDA out of memory during training | Batch or audio-token budget is too large | Return to `batch_size: 1`, `num_workers: 0`, and `max_batch_tokens: 8192`; rerun the two-step smoke test. |
 | Model config or import errors after an upgrade | Uncontrolled package upgrades change compatibility | Recreate the dedicated environment and install the VoxCPM project requirements. Do not mix dependencies from unrelated voice projects. |
-| `fatal: detected dubious ownership` | Git is opening a repository owned by a different Windows identity | Only if this exact Git error occurs, add the specific folder: `git config --global --add safe.directory "C:/path/to/VoxCPM"`. Do not use a wildcard. |
+| `fatal: detected dubious ownership` | Git is opening a repository owned by a different Windows identity | Only if this exact Git error occurs, add the specific folder: `git config --global --add safe.directory "<VoxCPM directory>"`. Do not use a wildcard. |
 | Voice has a foreign accent or does not resemble the owner | External TTS/RVC audio or the wrong reference was used | Rebuild data and prompts using only owner-recorded audio. Never use external voices as a base layer. |
 | Missing words, electronic sounds, bursts, or unstable long text | Bad transcript alignment, noisy clips, overly long input, or unreviewed checkpoints | Correct the manifest manually, remove poor clips, test short complete sentences first, and inspect a probe after each training chunk. |
 | Prompt speech becomes audible in the output | Prompt/reference text and generated text were handled as separate sentence fragments | Generate the target paragraph continuously with one clean reference clip and its exact transcript. |

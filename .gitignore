@@ -21,6 +21,7 @@ checkpoints/
 datasets/
 training-data/
 voice-data/
+voice-training-data/
 wavs/
 
 # Local-only runtime files.

@@ -40,6 +40,7 @@
     .project-title { font-weight: 750; font-size: 14px; line-height: 1.35; }
     .nav { display: grid; gap: 4px; }
     .nav-item { width: 100%; border: 0; color: #48546a; background: transparent; padding: 9px 10px; display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 6px; cursor: pointer; }
+    .nav-item:disabled { color: #64748b; cursor: not-allowed; }
     .nav-item svg { width: 17px; height: 17px; }
     .nav-item.active { background: var(--blue-soft); color: #174bb2; font-weight: 700; }
     .info-box { margin-top: auto; border-top: 1px solid var(--line); padding: 15px 6px 0; }
@@ -307,6 +308,29 @@
     .draft-actions i { width: 15px; }
     @media (max-width: 1050px) { .app { grid-template-columns: 220px 1fr; } .detail { display: none; } .zoom { left: 240px; } }
     @media (max-width: 700px) { .app { grid-template-columns: 1fr; } .sidebar { display: none; } .zoom { left: 18px; } }
+    #recordingFlow { margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--soft); }
+    #recordingFlow h3 { font-size: 14px; margin: 0 0 7px; }
+    #recordingFlow p { margin: 0 0 9px; color: var(--muted); line-height: 1.5; font-size: 12px; }
+    #recordingFlow .record-flow-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0; }
+    #recordingFlow button { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; background: #fff; }
+    #recordingFlow button.primary { color: white; background: var(--blue); border-color: var(--blue); }
+    #recordingFlow button:disabled { opacity: .52; cursor: default; }
+    #recordingFlow fieldset { margin: 8px 0; border: 1px solid var(--line); border-radius: 6px; padding: 8px; min-width: 0; }
+    #recordingFlow label { display: block; font-size: 12px; }
+    #recordingFlow textarea, #recordingFlow audio { width: 100%; display: block; margin: 5px 0; }
+    #recordingFlow input[type=number] { width: 8ch; margin: 0 5px; }
+    #recordingFlow [hidden] { display: none; }
+    #voiceProjectPicker { margin: 0 0 14px; }
+    #voiceProjectPicker label { font-size: 12px; }
+    #voiceProjectPicker select, #voiceProjectPicker input { box-sizing: border-box; width: 100%; margin: 5px 0; padding: 7px; font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+    #voiceProjectPicker button { margin: 4px 5px 0 0; }
+    #voiceProjectMessage { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
+    @media (max-width: 700px) {
+      .app:has(#voiceProjectPicker:not([hidden])) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+      .sidebar:has(#voiceProjectPicker:not([hidden])) { display: block; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .sidebar:has(#voiceProjectPicker:not([hidden])) > :not(#voiceProjectPicker) { display: none; }
+      #voiceProjectPicker { margin: 0; }
+    }
   </style>
 </head>
 <body>
@@ -314,24 +338,36 @@
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark"><i data-lucide="audio-lines"></i></div>聲音工作流</div>
       <div class="project"><div class="eyebrow">WORKFLOW</div><div class="project-title">個人聲音克隆與情緒訓練</div></div>
+      <section id="voiceProjectPicker" aria-label="錄音專案" hidden>
+        <label for="voiceProjectSelect">目前專案</label>
+        <select id="voiceProjectSelect"></select>
+        <button class="guide-confirm" type="button" id="newVoiceProject">新增專案</button>
+        <form id="voiceProjectForm" hidden>
+          <label for="voiceProjectName">專案名稱</label>
+          <input id="voiceProjectName" maxlength="60" required>
+          <button class="guide-confirm" type="submit">建立</button>
+          <button class="guide-nav" id="cancelVoiceProject" type="button">取消</button>
+        </form>
+        <p id="voiceProjectMessage" role="status"></p>
+      </section>
       <nav class="nav">
         <button class="nav-item active"><i data-lucide="workflow"></i>工作流</button>
         <button class="nav-item" id="openComposer"><i data-lucide="wand-sparkles"></i>稿件生成</button>
         <button class="nav-item" id="openRecorder"><i data-lucide="mic"></i>錄音室</button>
-        <button class="nav-item"><i data-lucide="history"></i>輸出紀錄</button>
+        <button class="nav-item" disabled title="輸出紀錄尚未實作"><i data-lucide="history"></i>輸出紀錄（尚未實作）</button>
       </nav>
       <div id="sidebarDataReadinessHost" aria-label="訓練資料確認"></div>
       <div class="info-box"><div class="lock"><i data-lucide="shield-check"></i>本人聲音鎖定</div><p>流程內不使用其他人聲、TTS 底音或 RVC 轉換。</p><button class="guide-nav" id="openInstallGuide"><i data-lucide="book-open-check"></i>安裝與配置指南</button></div>
     </aside>
     <main>
-      <header class="topbar"><div><h1>個人聲音生成流程</h1><p>從錄音到可調整節奏與情緒的成品</p></div><div class="status"><span></span>LoRA 已完成 400 steps</div></header>
+      <header class="topbar"><div><h1>個人聲音生成流程</h1><p>從錄音到可調整節奏與情緒的成品</p></div><div class="status"><span></span><div id="voiceProjectStatus">原專案</div></div></header>
       <section class="canvas-wrap" id="canvasWrap">
         <div class="canvas" id="canvas">
           <section class="workflow-overview" aria-label="錄音與訓練順序">
             <div class="overview-card overview-action"><div><div class="eyebrow">步驟 1 · 先做</div><strong>生成測試稿件</strong><p>選情境、情緒與長度，確認要錄的內容。</p></div><button id="openComposerOverview"><i data-lucide="wand-sparkles"></i>生成稿件</button></div>
             <div class="overview-card overview-action"><div><div class="eyebrow">步驟 2</div><strong>帶入錄音室</strong><p>在稿件生成頁按「帶入錄音室」，再逐句或連續錄製。</p></div><button id="openRecorderOverview"><i data-lucide="mic"></i>錄音室</button></div>
             <div class="overview-card"><div class="eyebrow">步驟 3</div><strong>整理與驗證資料</strong><p>檢查字詞、切段、音量與音檔品質，剔除不完整片段。</p></div>
-            <div class="overview-card"><div class="eyebrow">步驟 4</div><strong>訓練並測試生成</strong><p>VoxCPM 1.5 LoRA step 400，檢查音色、情緒與電子音。</p></div>
+            <div class="overview-card"><div class="eyebrow">步驟 4</div><strong>訓練並測試生成</strong><p id="voiceProjectTrainingStep">確認訓練資料後，選擇模型或既有檢查點，再進行短測試。</p></div>
           </section>
           <div class="flow-line arrow" style="left:220px;top:182px;width:58px"></div>
           <div class="flow-line arrow" style="left:480px;top:182px;width:58px"></div>
@@ -347,19 +383,19 @@
 
           <button class="node input selected" style="left:18px;top:130px" data-node="recordings"><span class="node-badge">開始</span><div class="node-top"><div class="icon"><i data-lucide="mic"></i></div><div><div class="node-title">錄音室</div><div class="node-type">Recording Studio</div></div></div><div class="node-desc">直接錄製、切段與輸出本人訓練資料。</div></button>
           <button class="node process" style="left:278px;top:130px" data-node="curate"><div class="node-top"><div class="icon"><i data-lucide="list-checks"></i></div><div><div class="node-title">人工校正資料</div><div class="node-type">Dataset Curation</div></div></div><div class="node-desc">移除錯字、斷字與不完整片段，保留情緒類別。</div></button>
-          <button class="node check" style="left:538px;top:130px" data-node="validate"><div class="node-top"><div class="icon"><i data-lucide="badge-check"></i></div><div><div class="node-title">資料驗證</div><div class="node-type">Validation</div></div></div><div class="node-desc">44.1 kHz 統一取樣，49 段資料逐筆通過檢查。</div></button>
-          <button class="node model" style="left:798px;top:130px" data-node="train"><div class="node-top"><div class="icon"><i data-lucide="brain-circuit"></i></div><div><div class="node-title">VoxCPM 1.5 LoRA</div><div class="node-type">Fine-tuning</div></div></div><div class="node-desc">在 RTX 3080 Ti 上訓練音色與情緒傾向。</div></button>
+          <button class="node check" style="left:538px;top:130px" data-node="validate"><div class="node-top"><div class="icon"><i data-lucide="badge-check"></i></div><div><div class="node-title">資料驗證</div><div class="node-type">Validation</div></div></div><div class="node-desc">檢查本專案的音檔、時長和對應逐字稿。</div></button>
+          <button class="node model" style="left:798px;top:130px" data-node="train"><div class="node-top"><div class="icon"><i data-lucide="brain-circuit"></i></div><div><div class="node-title">VoxCPM 1.5 LoRA</div><div class="node-type">Fine-tuning</div></div></div><div class="node-desc">使用本機 GPU 訓練音色與情緒傾向。</div></button>
           <button class="node output" style="left:1058px;top:130px" data-node="checkpoint"><div class="node-top"><div class="icon"><i data-lucide="save"></i></div><div><div class="node-title">Checkpoint</div><div class="node-type">Model Output</div></div></div><div class="node-desc">每 50 steps 儲存，可從目前權重續訓。</div></button>
 
           <button class="node input" style="left:18px;top:398px" data-node="script"><span class="node-badge">推論</span><div class="node-top"><div class="icon"><i data-lucide="file-text"></i></div><div><div class="node-title">輸入文稿</div><div class="node-type">Text Input</div></div></div><div class="node-desc">以短句、標點與詞彙調整自然節奏與情緒。</div></button>
           <button class="node process" style="left:278px;top:398px" data-node="reference"><div class="node-top"><div class="icon"><i data-lucide="waveform"></i></div><div><div class="node-title">本人參考音</div><div class="node-type">Voice Prompt</div></div></div><div class="node-desc">使用清晰的本人聲音，提供音色與說話節奏。</div></button>
           <button class="node model" style="left:538px;top:398px" data-node="generate"><div class="node-top"><div class="icon"><i data-lucide="sparkles"></i></div><div><div class="node-title">連續語音生成</div><div class="node-type">Inference</div></div></div><div class="node-desc">單次連續生成，避免逐句重餵造成提示殘留。</div></button>
           <button class="node check" style="left:798px;top:398px" data-node="quality"><div class="node-top"><div class="icon"><i data-lucide="ear"></i></div><div><div class="node-title">聽感檢查</div><div class="node-type">Quality Gate</div></div></div><div class="node-desc">確認像不像本人、語句完整、沒有爆音或電子感。</div></button>
-          <button class="node output" style="left:1058px;top:398px" data-node="export"><div class="node-top"><div class="icon"><i data-lucide="download"></i></div><div><div class="node-title">輸出音檔</div><div class="node-type">WAV Output</div></div></div><div class="node-desc">必要時以 WSOLA 做 1.05x 至 1.10x 無變調加速。</div></button>
+          <button class="node output" style="left:1058px;top:398px" data-node="export"><div class="node-top"><div class="icon"><i data-lucide="download"></i></div><div><div class="node-title">輸出音檔</div><div class="node-type">WAV Output</div></div></div><div class="node-desc">確認語速、音量和背景聲後，輸出 WAV。</div></button>
 
           <button class="node guard" style="left:500px;top:590px;width:260px" data-node="guard"><div class="node-top"><div class="icon"><i data-lucide="shield-alert"></i></div><div><div class="node-title">不可使用外部聲音</div><div class="node-type">Hard Constraint</div></div></div><div class="node-desc">不使用其他人聲、TTS 底音、Edge、Melo、OpenVoice 或 RVC 轉換作為音源。</div></button>
           <section class="install-guide" aria-label="安裝與配置指南">
-            <header><div><h2>安裝與配置指南</h2><p>先依顯示卡選設定，再完成短測試與資料驗證。這份指南採用本人聲音訓練的限制，不使用其他人聲、TTS 底音或轉聲模型補底。</p></div><span class="guide-badge">RTX 3080 Ti 12GB 已實測</span></header>
+            <header><div><h2>安裝與配置指南</h2><p>先依顯示卡選設定，再完成短測試與資料驗證。這份指南採用本人聲音訓練的限制，不使用其他人聲、TTS 底音或轉聲模型補底。</p></div><span class="guide-badge">12 GB 顯卡配置</span></header>
             <div class="guide-grid">
               <section class="guide-card"><h3><span class="guide-section-tag">A</span>先判斷你的配置</h3><div class="hardware-grid"><div class="hardware-row"><strong>無 NVIDIA GPU</strong><p>可用錄音室整理資料，但不建議在本機訓練 VoxCPM LoRA；使用雲端 GPU 前也要確認資料不會外流。</p></div><div class="hardware-row"><strong>6 至 8GB VRAM</strong><p>適合短音檔前處理與較輕量的推理測試。不要直接嘗試 VoxCPM LoRA 訓練，先做模型載入與 1 句推理測試。</p></div><div class="hardware-row recommended"><strong>10 至 12GB VRAM</strong><p>可採用保守 LoRA：<code>batch_size: 1</code>、<code>num_workers: 0</code>、<code>max_batch_tokens: 8192</code>。本專案在 12GB 成功完成 400 steps。</p></div><div class="hardware-row"><strong>16GB 以上 VRAM</strong><p>仍先從 12GB 保守設定跑 2 steps smoke test；確認穩定後才逐一提高 token 上限或訓練長度，不要一次放大所有參數。</p></div></div></section>
               <section class="guide-card"><h3><span class="guide-section-tag">B</span>一次性安裝</h3><ol class="install-steps"><li>以 <code>nvidia-smi</code> 檢查驅動與 VRAM，再確認 Python 3.10 至 3.12。</li><li>為 VoxCPM 建立獨立 Python 環境，依專案 <code>requirements</code> 安裝；不要直接升級 <code>transformers</code>。</li><li>下載模型到固定資料夾，先用本人參考音與正確逐字稿完成一段推理 smoke test。</li></ol></section>
@@ -413,6 +449,13 @@
   </section>
   <div class="zoom"><button id="zoomOut" title="縮小"><i data-lucide="minus"></i></button><button id="zoomReset" title="重設"><i data-lucide="scan"></i></button><button id="zoomIn" title="放大"><i data-lucide="plus"></i></button></div>
   <script>
+    window.lucide ??= {createIcons() {}};
+    const localVoiceService = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
+    let activeVoiceProject = 'default';
+    let activeVoiceProjectName = '原專案';
+    function voiceProjectUrl(path, project = activeVoiceProject) {
+      return project === 'default' ? path : `${path}?project=${encodeURIComponent(project)}`;
+    }
     const installGuideContent = document.querySelector('.install-guide');
     const trainingDataContent = document.querySelector('.guide-data');
     document.getElementById('sidebarDataReadinessHost').appendChild(trainingDataContent);
@@ -425,20 +468,54 @@
     const nodes = {
       recordings: { icon: 'mic', color: 'var(--blue-soft)', ink: 'var(--blue)', title: '錄音室', type: 'Recording Studio', text: '從同一個錄音室選擇文稿、錄製本人聲音、切段並下載音檔與段落標記，作為後續訓練資料。', chips: ['本人聲音', '逐句錄音', '連續錄音', '段落標記'] },
       curate: { icon: 'list-checks', color: 'var(--teal-soft)', ink: 'var(--teal)', title: '人工校正資料', type: 'Dataset Curation', text: '將自動辨識結果改為人工確認的逐字稿，排除念錯、被切斷、背景干擾或字詞不完整的片段。', chips: ['逐字稿校正', '刪除不完整段落', '保留情緒分類'] },
-      validate: { icon: 'badge-check', color: 'var(--orange-soft)', ink: 'var(--orange)', title: '資料驗證', type: 'Validation', text: '將音檔統一為 44.1 kHz，並用官方驗證程式檢查檔案可讀性、時長、文字與參考音欄位。', chips: ['49 / 49 通過', '約 6 分鐘', '44.1 kHz'] },
-      train: { icon: 'brain-circuit', color: 'var(--violet-soft)', ink: 'var(--violet)', title: 'VoxCPM 1.5 LoRA', type: 'Fine-tuning', text: '以低秩微調同時學習語言模型與聲學解碼器的適配層，保留基礎能力，將音色和表達靠近本人。', chips: ['RTX 3080 Ti 12GB', 'LoRA rank 8', 'LM + DiT'] },
-      checkpoint: { icon: 'save', color: 'var(--green-soft)', ink: 'var(--green)', title: 'Checkpoint', type: 'Model Output', text: '每 50 steps 保存一次訓練狀態。現在使用 step 400，可依聽感從這裡繼續到 600 或 800。', chips: ['step 400', '可續訓', '320 個 LoRA 參數組'] },
+      validate: { icon: 'badge-check', color: 'var(--orange-soft)', ink: 'var(--orange)', title: '資料驗證', type: 'Validation', text: '將音檔統一為 44.1 kHz，並用官方驗證程式檢查檔案可讀性、時長、文字與參考音欄位。', chips: ['資料驗證','44.1 kHz'] },
+      train: { icon: 'brain-circuit', color: 'var(--violet-soft)', ink: 'var(--violet)', title: 'VoxCPM 1.5 LoRA', type: 'Fine-tuning', text: '以低秩微調同時學習語言模型與聲學解碼器的適配層，保留基礎能力，將音色和表達靠近本人。', chips: ['GPU','LoRA','LM + DiT'] },
+      checkpoint: { icon: 'save', color: 'var(--green-soft)', ink: 'var(--green)', title: 'Checkpoint', type: 'Model Output', text: '定期儲存訓練狀態，後續可選擇已保存的檢查點續訓。', chips: ['檢查點','可續訓'] },
       script: { icon: 'file-text', color: 'var(--blue-soft)', ink: 'var(--blue)', title: '輸入文稿', type: 'Text Input', text: '文字不是單純內容，也決定停頓與情緒。短句和明確動詞比較容易帶出緊張、驚喜、堅定或憤怒。', chips: ['標點控制停頓', '短句提升張力', '中文文稿'] },
-      reference: { icon: 'waveform', color: 'var(--teal-soft)', ink: 'var(--teal)', title: '本人參考音', type: 'Voice Prompt', text: '推論時再次帶入清晰的本人錄音和其正確逐字稿，穩住音色與自然說話速度。', chips: ['n_006.wav', '本人音色', '正確逐字稿'] },
-      generate: { icon: 'sparkles', color: 'var(--violet-soft)', ink: 'var(--violet)', title: '連續語音生成', type: 'Inference', text: '使用訓練後 LoRA 和本人參考音，一次連續生成整段文字，而不是逐句拼接。', chips: ['VoxCPM 1.5', 'LoRA step 400', '連續生成'] },
+      reference: { icon: 'waveform', color: 'var(--teal-soft)', ink: 'var(--teal)', title: '本人參考音', type: 'Voice Prompt', text: '推論時再次帶入清晰的本人錄音和其正確逐字稿，穩住音色與自然說話速度。', chips: ['本人錄音','正確逐字稿'] },
+      generate: { icon: 'sparkles', color: 'var(--violet-soft)', ink: 'var(--violet)', title: '連續語音生成', type: 'Inference', text: '使用訓練後 LoRA 和本人參考音，一次連續生成整段文字，而不是逐句拼接。', chips: ['VoxCPM 1.5','LoRA','連續生成'] },
       quality: { icon: 'ear', color: 'var(--orange-soft)', ink: 'var(--orange)', title: '聽感檢查', type: 'Quality Gate', text: '以人工聽感決定是否採用。優先檢查音色相似度、字詞完整度、情緒起伏、爆音、電子感與回聲。', chips: ['音色像不像', '語句完整', '電子音', '情緒'] },
       export: { icon: 'download', color: 'var(--green-soft)', ink: 'var(--green)', title: '輸出音檔', type: 'WAV Output', text: '輸出為 WAV。若需要更快，只在成品後做 1.05x 至 1.10x 的 WSOLA 無變調加速，保留原始檔供比較。', chips: ['WAV 44.1 kHz', 'WSOLA', '1.08x 範例'] },
       guard: { icon: 'shield-alert', color: 'var(--red-soft)', ink: 'var(--red)', title: '不可使用外部聲音', type: 'Hard Constraint', text: '這是整個流程的硬限制。所有訓練資料、推論參考音與輸出基礎都只能是使用者本人聲音。', chips: ['不使用 Edge', '不使用 Melo', '不使用 OpenVoice', '不使用 RVC'] }
     };
+    const namedProjectNodes = {
+      validate: {summary:'檢查這個專案的音檔、時長和對應逐字稿。', chips:['本專案資料','44.1 kHz']},
+      checkpoint: {summary:'選擇本專案要從哪個檢查點開始訓練。', text:'整理好資料後，選擇底模或既有檢查點，再保存本專案的訓練結果。', chips:['選擇檢查點']},
+      reference: {chips:['本人音色','正確逐字稿']},
+      generate: {chips:['VoxCPM 1.5','連續生成']},
+      export: {summary:'確認語速、音量和背景聲後，輸出 WAV。', text:'試聽本專案的生成結果，確認語速、音量和背景聲後輸出。', chips:['WAV 44.1 kHz']},
+    };
     let segmentedSentences = [];
-    function renderSegments() { const container = document.getElementById('segments'); if (!segmentedSentences.length) { container.innerHTML = '<div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled><i data-lucide="x"></i></button></div>'; document.getElementById('segmentCount').textContent = '尚未切句'; lucide.createIcons(); return; } container.innerHTML = segmentedSentences.map((sentence, index) => `<div class="segment-row"><div class="segment-number">${String(index + 1).padStart(2, '0')}</div><textarea data-segment="${index}">${sentence}</textarea><button class="segment-delete" data-delete="${index}" title="刪除這句"><i data-lucide="trash-2"></i></button></div>`).join(''); document.getElementById('segmentCount').textContent = `${segmentedSentences.length} 句，等待音檔對齊`; container.querySelectorAll('[data-segment]').forEach(input => input.addEventListener('input', () => { segmentedSentences[Number(input.dataset.segment)] = input.value.trim(); })); container.querySelectorAll('[data-delete]').forEach(button => button.addEventListener('click', () => { segmentedSentences.splice(Number(button.dataset.delete), 1); renderSegments(); })); lucide.createIcons(); }
+    function renderSegments() {
+      const container = document.getElementById('segments');
+      const count = document.getElementById('segmentCount');
+      if (!segmentedSentences.length) {
+        container.innerHTML = '<div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled><i data-lucide="x"></i></button></div>';
+        count.textContent = '尚未切句';
+        lucide.createIcons();
+        return;
+      }
+      const rows = segmentedSentences.map((sentence, index) => {
+        const row = document.createElement('div');
+        row.className = 'segment-row';
+        row.innerHTML = '<div class="segment-number"></div><textarea></textarea><button class="segment-delete" type="button" title="刪除這句"><i data-lucide="trash-2"></i></button>';
+        row.firstElementChild.textContent = String(index + 1).padStart(2, '0');
+        const input = row.querySelector('textarea');
+        input.value = sentence;
+        input.addEventListener('input', () => { segmentedSentences[index] = input.value.trim(); });
+        row.querySelector('button').addEventListener('click', () => {
+          segmentedSentences.splice(index, 1);
+          renderSegments();
+          document.dispatchEvent(new Event('voice-draft-changed'));
+        });
+        return row;
+      });
+      container.replaceChildren(...rows);
+      count.textContent = `${segmentedSentences.length} 句，等待音檔對齊`;
+      lucide.createIcons();
+    }
     document.getElementById('folderInput').addEventListener('change', event => { const files = [...event.target.files].filter(file => file.type.startsWith('audio/')); const name = event.target.files[0]?.webkitRelativePath?.split('/')[0] || '已選取資料夾'; document.getElementById('folderLabel').textContent = `${name} · ${files.length} 個音檔`; document.getElementById('folderStatus').innerHTML = `<i data-lucide="circle-check"></i>已讀取 ${files.length} 個音檔名稱，尚未上傳`; lucide.createIcons(); });
-    document.getElementById('transcriptFile').addEventListener('change', event => { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { document.getElementById('transcriptText').value = reader.result; }; reader.readAsText(file, 'utf-8'); });
+    document.getElementById('transcriptFile').addEventListener('change', event => { const file = event.target.files[0]; if (!file) return; const project = activeVoiceProject; const reader = new FileReader(); reader.onload = () => { if (project === activeVoiceProject) { document.getElementById('transcriptText').value = reader.result; document.dispatchEvent(new Event('voice-draft-changed')); } }; reader.readAsText(file, 'utf-8'); });
     document.getElementById('segmentText').addEventListener('click', () => { const text = document.getElementById('transcriptText').value.replace(/\r/g, '').trim(); if (!text) return; segmentedSentences = text.replace(/([。！？!?；;])\s*/g, '$1\n').split('\n').map(sentence => sentence.trim()).filter(sentence => sentence.length > 1); renderSegments(); });
     document.getElementById('downloadManifest').addEventListener('click', () => { const lines = segmentedSentences.map((text, index) => JSON.stringify({ id: String(index + 1).padStart(3, '0'), audio: 'TO_ALIGN_WITH_AUDIO_FOLDER', text, status: 'needs_audio_alignment' })).join('\n'); const blob = new Blob([lines || '{"status":"no_segments_yet"}'], { type: 'application/jsonl;charset=utf-8' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'training_manifest_draft.jsonl'; a.click(); URL.revokeObjectURL(url); });
     renderSegments();
@@ -447,7 +524,24 @@
     ];
     let selectedScene = defaultScenes[0][0];
     const sceneOptions = document.getElementById('sceneOptions');
-    function renderScenes() { sceneOptions.innerHTML = defaultScenes.map(([name, icon]) => `<button class="choice ${name === selectedScene ? 'active' : ''}" data-scene="${name}"><i data-lucide="${icon}"></i>${name}</button>`).join(''); sceneOptions.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => { selectedScene = b.dataset.scene; renderScenes(); })); lucide.createIcons(); }
+    function renderScenes() {
+      sceneOptions.replaceChildren();
+      for (const [name, icon] of defaultScenes) {
+        const button = document.createElement('button');
+        const symbol = document.createElement('i');
+        button.type = 'button';
+        button.className = name === selectedScene ? 'choice active' : 'choice';
+        symbol.dataset.lucide = icon;
+        button.append(symbol, document.createTextNode(name));
+        button.addEventListener('click', () => {
+          selectedScene = name;
+          renderScenes();
+          document.dispatchEvent(new Event('voice-draft-changed'));
+        });
+        sceneOptions.append(button);
+      }
+      lucide.createIcons();
+    }
     const sceneContent = {
       '科普解說': ['今天，我們要從一個看起來很普通的現象開始。你可能每天都會遇到它，卻很少停下來想：它為什麼會發生？當我們把問題拆開來看，就會發現答案其實藏在幾個非常簡單的原理裡。接下來，讓我們一步一步把它弄清楚。', '像在解釋有趣的科學現象，資訊清楚、有節奏，重點詞略微加強。'],
       '線上教學': ['現在先不用急著記筆記，跟著我做就好。第一步，請把注意力放在最關鍵的地方；第二步，確認你看到的結果和範例一樣。只要掌握這兩個動作，後面的操作就會順很多。', '像耐心教學，指令清楚，步驟之間留出自然停頓。'],
@@ -460,7 +554,7 @@
       '自然敘述': ['語氣自然清楚，像平常和人說話。', ''], '好奇探索': ['帶著好奇感，重點處語調微微上揚。', '你有沒有想過，'], '興奮驚喜': ['用明亮、真心驚喜的語氣，情緒在後段提高。', '等等，原來答案是這樣！'], '緊張焦急': ['前段帶有急迫感，後段保持穩定指引。', '時間不多了，'], '堅定命令': ['低而穩、重音明確，聽起來有把握。', '現在，請先記住這件事：'], '憤怒大吼': ['強烈憤怒、短句有壓力，字詞仍清楚。', '我說，夠了！'], '安慰溫柔': ['溫柔、放慢、帶著支持感。', '沒關係，'], '平靜收尾': ['平靜放鬆，停頓柔和，尾音自然落下。', '現在，慢慢吸一口氣。']
     };
     function makeDraft() { const emotion = document.getElementById('emotionSelect').value; const length = document.getElementById('lengthSelect').value; const [base, basePrompt] = sceneContent[selectedScene] || [`今天，我想和你分享一件和「${selectedScene}」有關的事。當我們願意先停下來觀察，就能找到比較清楚的方向。接下來，讓我們一步一步把眼前的事情做好。`, '貼近使用者指定的情境，自然清楚地說話。']; const [style, opener] = emotionStyle[emotion]; const lead = opener ? `${opener}\n` : ''; const closing = emotion === '憤怒大吼' ? '不要再拖延了，現在就開始！' : emotion === '興奮驚喜' ? '而最令人期待的是，這才只是開始！' : emotion === '安慰溫柔' ? '你可以慢慢來，我們會在這裡。' : '這就是今天想和你分享的重點。'; let draft = `${lead}${base}\n\n${closing}`; if (length === 'short') draft = `${lead}${base.split('。').slice(0, 3).join('。')}。`; if (length === 'long') draft += `\n\n當你下一次遇到類似的情況，不妨再回想一次剛才的步驟。你不必一次把所有問題解決，只要先找到最值得處理的那一件事。每一個小小的選擇，都會慢慢帶你走向更清楚的方向。`; document.getElementById('draftText').textContent = draft; document.getElementById('aiPrompt').textContent = `${style} 情境是「${selectedScene}」。${basePrompt}`; document.getElementById('draftScene').textContent = `${selectedScene} · ${emotion}`; document.getElementById('draftLength').textContent = length === 'short' ? '約 15 秒' : length === 'long' ? '約 60 秒' : '約 30 秒'; }
-    document.getElementById('addScene').addEventListener('click', () => { const input = document.getElementById('customScene'); const value = input.value.trim(); if (!value || defaultScenes.some(([name]) => name === value)) return; defaultScenes.push([value, 'plus-circle']); selectedScene = value; input.value = ''; renderScenes(); });
+    document.getElementById('addScene').addEventListener('click', () => { const input = document.getElementById('customScene'); const value = input.value.trim(); if (!value || value.length > 80 || defaultScenes.length >= 36 || defaultScenes.some(([name]) => name === value)) return; defaultScenes.push([value, 'plus-circle']); selectedScene = value; input.value = ''; renderScenes(); });
     document.getElementById('generateDraft').addEventListener('click', makeDraft);
     document.getElementById('sendDraftToRecorder').addEventListener('click', () => { const text = document.getElementById('draftText').textContent; if (text.startsWith('先選擇')) return; prepareRecordDocument(text, document.getElementById('draftScene').textContent); document.getElementById('takeStatus').textContent = '稿件已帶入，可選擇逐句或連續錄音'; document.getElementById('composer').classList.remove('open'); document.getElementById('recorder').classList.add('open'); });
     document.getElementById('copyDraft').addEventListener('click', async () => { const text = document.getElementById('draftText').textContent; if (text.startsWith('先選擇')) return; await navigator.clipboard.writeText(text); document.getElementById('copyDraft').innerHTML = '<i data-lucide="check"></i>已複製'; lucide.createIcons(); });
@@ -469,38 +563,91 @@
     document.getElementById('closeComposer').addEventListener('click', () => document.getElementById('composer').classList.remove('open'));
     document.getElementById('openInstallGuide').addEventListener('click', () => document.getElementById('installGuide').classList.add('open'));
     document.getElementById('closeInstallGuide').addEventListener('click', () => document.getElementById('installGuide').classList.remove('open'));
-    const readinessChecks = [...document.querySelectorAll('#trainingReadiness input[type="checkbox"]')];
     const buildAiTrainingCommand = document.getElementById('buildAiTrainingCommand');
-    const aiTrainingCommand = document.getElementById('aiTrainingCommand');
     const trainingFolderStatus = document.getElementById('trainingFolderStatus');
     const trainingManifestStatus = document.getElementById('trainingManifestStatus');
     const dataFolderPresent = document.getElementById('dataFolderPresent');
     const dataManifestMatch = document.getElementById('dataManifestMatch');
-    function markTrainingFolderReady(audioCount) {
-      dataFolderPresent.checked = audioCount > 0;
-      dataManifestMatch.checked = audioCount > 0;
-      trainingFolderStatus.textContent = audioCount ? `已自動建立訓練資料夾，含 ${audioCount} 個音檔` : '等待錄音室匯出音檔';
-      trainingManifestStatus.textContent = audioCount ? `已建立 manifest.jsonl，${audioCount} 個音檔已完成對應` : '等待自動建立 manifest.jsonl';
-      updateTrainingReadiness();
+    let trainingStatus;
+    trainingDataContent.querySelector('h3').lastChild.textContent = '訓練資料準備';
+    buildAiTrainingCommand.insertAdjacentHTML('afterend', '<p id="trainingActionStatus" role="status"></p><textarea id="trainingPromptFallback" class="transcript-input" aria-label="可複製的 AI 指令" rows="5" hidden readonly></textarea>');
+    const trainingActionStatus = document.getElementById('trainingActionStatus');
+    const trainingPromptFallback = document.getElementById('trainingPromptFallback');
+
+    function renderTrainingReadiness() {
+      const ready = trainingStatus?.manifest_state === 'ready';
+      dataFolderPresent.checked = Boolean(trainingStatus?.wav_count);
+      dataManifestMatch.checked = ready;
+      buildAiTrainingCommand.disabled = false;
+      buildAiTrainingCommand.textContent = ready ? '複製 AI 訓練 Prompt' : '複製 AI 資料整理 Prompt';
+      trainingFolderStatus.textContent = trainingStatus?.folder_exists
+        ? `已有訓練資料夾，找到 ${trainingStatus.wav_count} 個 44.1 kHz 單聲道 WAV。`
+        : '點「開啟資料夾」即可建立訓練資料夾。';
+      if (ready) {
+        trainingManifestStatus.textContent = `${trainingStatus.manifest_count} 筆音檔與逐字稿已配對。正式訓練前仍需執行驗證。`;
+      } else if (trainingStatus?.manifest_state === 'invalid') {
+        trainingManifestStatus.textContent = '需要修正 manifest.jsonl 的逐字稿、音檔路徑或格式。';
+      } else {
+        trainingManifestStatus.textContent = '下載錄音後，先切段、核對逐字稿，再建立 manifest.jsonl。';
+      }
     }
-    document.getElementById('openTrainingFolder').addEventListener('click', async () => {
+
+    async function refreshTrainingStatus() {
+      if (!localVoiceService) {
+        trainingFolderStatus.textContent = '請用 server.py 開啟本機錄音工作頁。';
+        document.getElementById('openTrainingFolder').disabled = true;
+        return;
+      }
+      const project = activeVoiceProject;
       try {
-        const response = await fetch('/api/open-training-folder', { method: 'POST' });
+        const response = await fetch(voiceProjectUrl('/api/training-status', project), { cache: 'no-store' });
+        if (!response.ok) throw new Error('無法讀取本機資料狀態');
+        const status = await response.json();
+        if (project !== activeVoiceProject) return;
+        trainingStatus = status;
+        renderTrainingReadiness();
+      } catch {
+        if (project === activeVoiceProject) trainingFolderStatus.textContent = '目前讀不到本機服務的資料夾狀態。';
+      }
+    }
+
+    document.getElementById('openTrainingFolder').addEventListener('click', async () => {
+      const project = activeVoiceProject;
+      try {
+        const response = await fetch(voiceProjectUrl('/api/open-training-folder', project), {
+          method: 'POST', headers: { 'X-Voice-Workflow': 'open-folder' }
+        });
         const result = await response.json();
-        if (!response.ok || !result.ok) throw new Error(result.error || 'Unable to open folder');
-        trainingFolderStatus.textContent = '已在 Windows 檔案總管開啟訓練資料夾';
+        if (!response.ok || !result.ok) throw new Error(result.error || '無法開啟訓練資料夾');
+        await refreshTrainingStatus();
+        if (project === activeVoiceProject) trainingActionStatus.textContent = '已交給 Windows 檔案總管開啟。';
       } catch (error) {
-        trainingFolderStatus.textContent = '請從本機服務開啟此頁，才能在檔案總管顯示資料夾';
+        if (project === activeVoiceProject) trainingActionStatus.textContent = `${error.message}${trainingStatus?.path ? `。資料夾位置：${trainingStatus.path}` : ''}`;
       }
     });
-    function updateTrainingReadiness() { const ready = dataFolderPresent.checked && dataManifestMatch.checked; buildAiTrainingCommand.disabled = !ready; }
-    readinessChecks.forEach(check => check.addEventListener('change', updateTrainingReadiness));
+
     buildAiTrainingCommand.addEventListener('click', async () => {
-      const prompt = aiTrainingCommand.querySelector('pre').innerHTML.replace(/<br\s*\/?\s*>/gi, '\n').replace(/&amp;/g, '&');
-      await navigator.clipboard.writeText(prompt);
-      buildAiTrainingCommand.textContent = '已複製 AI 訓練 Prompt';
-      window.setTimeout(() => { buildAiTrainingCommand.textContent = '複製 AI 訓練 Prompt'; }, 1600);
+      const path = trainingStatus?.path || '目前專案的訓練資料夾';
+      const ready = trainingStatus?.manifest_state === 'ready';
+      const prompt = ready
+        ? `請用「${activeVoiceProjectName}」的 ${path} 內的 manifest.jsonl 和 wavs，核對文稿、音檔品質、VoxCPM 1.5 LoRA 設定與本機 CUDA。先驗證本專案資料，再用 12 GB 設定試跑 2 步。若需沿用既有檢查點，先確認要使用的版本。`
+        : `請在本機整理我這次錄音匯出的 WAV 和段落 JSON。若沒有段落時間，先找切點並逐段核對實際逐字稿。請把確認過的片段轉成 44.1 kHz 單聲道 WAV，存到 ${path} 的 wavs，並在該資料夾建立 manifest.jsonl。保留原音檔。完成後先回報驗證結果。`;
+      try {
+        await navigator.clipboard.writeText(prompt);
+        trainingPromptFallback.hidden = true;
+        trainingActionStatus.textContent = ready ? '已複製 AI 訓練 Prompt。' : '已複製 AI 資料整理 Prompt。';
+      } catch {
+        trainingPromptFallback.value = prompt;
+        trainingPromptFallback.hidden = false;
+        trainingPromptFallback.focus();
+        trainingPromptFallback.select();
+        trainingActionStatus.textContent = '指令已選取，請按 Ctrl+C 複製。';
+      }
     });
+
+    renderTrainingReadiness();
+    refreshTrainingStatus();
+    window.addEventListener('focus', refreshTrainingStatus);
     let recordingLines = [];
     let activeLine = 0;
     let completedTakes = new Map();
@@ -511,6 +658,7 @@
     let meterFrame = null;
     let currentChunks = [];
     let acceptCurrentTake = false;
+    let recordingPending = false;
     let recordMode = 'line';
     let continuousMarks = [];
     let continuousStartedAt = 0;
@@ -537,10 +685,106 @@
     function formatTime(milliseconds) { const total = Math.max(0, Math.round(milliseconds / 1000)); return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`; }
     function renderCheckpoints() { const list = document.getElementById('checkpointList'); if (!continuousSegments.length) { list.innerHTML = '<div><span class="mark-time">--:--</span><span>先建立文件段落，再開始連續錄音。</span></div>'; return; } list.innerHTML = continuousSegments.map((segment, index) => `<div><span class="mark-time">${index < continuousMarks.length ? formatTime(continuousMarks[index].at) : '--:--'}</span><span>第 ${index + 1} 段 · ${index < continuousMarks.length ? '已完成 checkpoint' : '等待你講完後標記'}</span></div>`).join(''); }
     function setRecordMode(mode) { if (mediaRecorder?.state === 'recording') return; recordMode = mode; const continuous = mode === 'continuous'; document.querySelectorAll('[data-mode]').forEach(button => button.classList.toggle('active', button.dataset.mode === mode)); document.querySelectorAll('.line-mode-only').forEach(element => element.hidden = continuous); document.querySelectorAll('.continuous-mode-only').forEach(element => element.hidden = !continuous); document.getElementById('startTake').innerHTML = continuous ? '<i data-lucide="circle"></i>開始連續錄音' : '<i data-lucide="circle"></i>開始錄本句'; document.getElementById('recordControlTitle').textContent = continuous ? '連續錄音 + Checkpoint' : '逐句錄音'; document.getElementById('recordControlDescription').textContent = continuous ? '這份文稿已有固定段數。每講完一段，按空白鍵或「標記段落」進到下一段。' : '右側提詞框會逐句顯示文稿；錄完後自動前進。講錯時只需重錄本句。'; document.getElementById('recordTip').innerHTML = continuous ? '<strong>Checkpoint 的意思：</strong>每一個標記都對應一段文稿。講完一段按空白鍵或按鈕，然後照常繼續下一段；第 N 次標記就是第 N 段的結束時間。' : '<strong>講錯的處理：</strong>按「重錄本句」，再從畫面上的目前句子重新開始。已完成的句子會保留。'; updateRecorderStage(); setRecordButtons({ hasTake: completedTakes.has(activeLine) }); lucide.createIcons(); }
-    async function startContinuousRecording() { if (!continuousSegments.length) { prepareRecordDocument(); if (!continuousSegments.length) { document.getElementById('takeStatus').textContent = '請先在左側確認文稿，建立段落後再開始。'; return; } } try { await ensureMicrophone(); const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : ''; mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : undefined); currentChunks = []; acceptCurrentTake = false; continuousMarks = []; continuousWav = null; continuousStartedAt = performance.now(); renderCheckpoints(); mediaRecorder.ondataavailable = event => { if (event.data.size) currentChunks.push(event.data); }; mediaRecorder.onstop = async () => { const blob = new Blob(currentChunks, { type: mediaRecorder.mimeType || 'audio/webm' }); if (acceptCurrentTake && blob.size) { document.getElementById('takeStatus').textContent = '正在將連續錄音轉成 WAV...'; const result = await toWav(blob); continuousWav = result.wav; renderCheckpoints(); updateRecorderStage(); document.getElementById('takeStatus').textContent = continuousMarks.length === continuousSegments.length ? '連續錄音已接受，所有文件段落都有標記' : `連續錄音已接受，但只標記 ${continuousMarks.length}/${continuousSegments.length} 段`; } else { continuousMarks = []; renderCheckpoints(); document.getElementById('takeStatus').textContent = '已放棄本次連續錄音，可重新開始'; } setRecordButtons(); }; mediaRecorder.start(); document.getElementById('takeStatus').textContent = `正在錄第 1/${continuousSegments.length} 段，講完後按空白鍵`; setRecordButtons({ recording: true }); updateRecorderStage(); } catch (error) { document.getElementById('takeStatus').textContent = `無法啟用麥克風：${error.message}`; } }
+    async function startContinuousRecording() {
+      if (recordingPending || mediaRecorder?.state === 'recording') return;
+      if (!continuousSegments.length) prepareRecordDocument();
+      const status = document.getElementById('takeStatus');
+      if (!continuousSegments.length) {
+        status.textContent = '請先在左側確認文稿，建立段落後再開始。';
+        return;
+      }
+      try {
+        recordingPending = true;
+        await ensureMicrophone();
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+        mediaRecorder = new MediaRecorder(micStream, mimeType ? {mimeType} : undefined);
+        currentChunks = [];
+        acceptCurrentTake = false;
+        continuousMarks = [];
+        continuousWav = null;
+        continuousStartedAt = performance.now();
+        renderCheckpoints();
+        mediaRecorder.ondataavailable = event => { if (event.data.size) currentChunks.push(event.data); };
+        mediaRecorder.onstop = async () => {
+          try {
+            const blob = new Blob(currentChunks, {type:mediaRecorder.mimeType || 'audio/webm'});
+            if (acceptCurrentTake && blob.size) {
+              status.textContent = '正在將連續錄音轉成 WAV...';
+              continuousWav = (await toWav(blob)).wav;
+              renderCheckpoints();
+              updateRecorderStage();
+              status.textContent = continuousMarks.length === continuousSegments.length
+                ? '連續錄音已接受，所有文件段落都有標記'
+                : `連續錄音已接受，但只標記 ${continuousMarks.length}/${continuousSegments.length} 段`;
+            } else {
+              continuousMarks = [];
+              renderCheckpoints();
+              status.textContent = '已放棄本次連續錄音，可重新開始';
+            }
+          } catch (error) {
+            status.textContent = `錄音轉檔失敗：${error.message}`;
+          } finally {
+            recordingPending = false;
+            setRecordButtons();
+            document.dispatchEvent(new Event('voice-recording-changed'));
+          }
+        };
+        mediaRecorder.start();
+        status.textContent = `正在錄第 1/${continuousSegments.length} 段，講完後按空白鍵`;
+        setRecordButtons({recording:true});
+        updateRecorderStage();
+      } catch (error) {
+        status.textContent = `無法啟用麥克風：${error.message}`;
+      } finally {
+        recordingPending = false;
+      }
+    }
     function markCheckpoint() { if (recordMode !== 'continuous' || mediaRecorder?.state !== 'recording') return; if (continuousMarks.length >= continuousSegments.length) { document.getElementById('takeStatus').textContent = '所有文件段落都已標記，請停止並接受錄音。'; return; } continuousMarks.push({ at: performance.now() - continuousStartedAt }); renderCheckpoints(); updateRecorderStage(); document.getElementById('takeStatus').textContent = continuousMarks.length === continuousSegments.length ? '所有段落已標記，現在可以停止並接受錄音' : `第 ${continuousMarks.length} 段已標記，請繼續第 ${continuousMarks.length + 1} 段`; }
-    async function startLineRecording() { if (recordMode === 'continuous') return startContinuousRecording(); try { await ensureMicrophone(); const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : ''; mediaRecorder = new MediaRecorder(micStream, mimeType ? { mimeType } : undefined); currentChunks = []; acceptCurrentTake = false; mediaRecorder.ondataavailable = event => { if (event.data.size) currentChunks.push(event.data); }; mediaRecorder.onstop = async () => { const blob = new Blob(currentChunks, { type: mediaRecorder.mimeType || 'audio/webm' }); if (acceptCurrentTake && blob.size) { document.getElementById('takeStatus').textContent = '正在將本句轉成 WAV...'; await saveCurrentTake(blob); } else { document.getElementById('takeStatus').textContent = '已放棄這次錄音，請重新錄本句'; setRecordButtons({ hasTake: completedTakes.has(activeLine) }); } }; mediaRecorder.start(); document.getElementById('takeStatus').textContent = '正在錄音，講錯可按「重錄本句」'; setRecordButtons({ recording: true }); } catch (error) { document.getElementById('takeStatus').textContent = `無法啟用麥克風：${error.message}`; } }
-    function stopLineRecording(accept) { if (!mediaRecorder || mediaRecorder.state !== 'recording') return; acceptCurrentTake = accept; mediaRecorder.stop(); setRecordButtons(); }
+    async function startLineRecording() {
+      if (recordMode === 'continuous') return startContinuousRecording();
+      if (recordingPending || mediaRecorder?.state === 'recording') return;
+      const status = document.getElementById('takeStatus');
+      try {
+        recordingPending = true;
+        await ensureMicrophone();
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+        mediaRecorder = new MediaRecorder(micStream, mimeType ? {mimeType} : undefined);
+        currentChunks = [];
+        acceptCurrentTake = false;
+        mediaRecorder.ondataavailable = event => { if (event.data.size) currentChunks.push(event.data); };
+        mediaRecorder.onstop = async () => {
+          try {
+            const blob = new Blob(currentChunks, {type:mediaRecorder.mimeType || 'audio/webm'});
+            if (acceptCurrentTake && blob.size) {
+              status.textContent = '正在將本句轉成 WAV...';
+              await saveCurrentTake(blob);
+            } else {
+              status.textContent = '已放棄這次錄音，請重新錄本句';
+            }
+          } catch (error) {
+            status.textContent = `錄音轉檔失敗：${error.message}`;
+          } finally {
+            recordingPending = false;
+            setRecordButtons({hasTake:completedTakes.has(activeLine)});
+            document.dispatchEvent(new Event('voice-recording-changed'));
+          }
+        };
+        mediaRecorder.start();
+        status.textContent = '正在錄音，講錯可按「重錄本句」';
+        setRecordButtons({recording:true});
+      } catch (error) {
+        status.textContent = `無法啟用麥克風：${error.message}`;
+      } finally {
+        recordingPending = false;
+      }
+    }
+    function stopLineRecording(accept) {
+      if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
+      acceptCurrentTake = accept;
+      recordingPending = true;
+      mediaRecorder.stop();
+      setRecordButtons();
+    }
     document.getElementById('startTake').addEventListener('click', startLineRecording);
     document.getElementById('stopTake').addEventListener('click', () => stopLineRecording(true));
     document.getElementById('redoTake').addEventListener('click', () => { if (recordMode === 'continuous') { if (mediaRecorder?.state === 'recording') stopLineRecording(false); return; } if (mediaRecorder?.state === 'recording') { stopLineRecording(false); return; } completedTakes.delete(activeLine); updateRecorderStage(); startLineRecording(); });
@@ -551,7 +795,10 @@
     document.getElementById('downloadTakes').addEventListener('click', () => { if (recordMode === 'continuous' && continuousWav) { const wavUrl = URL.createObjectURL(continuousWav); const wavLink = document.createElement('a'); wavLink.href = wavUrl; wavLink.download = 'continuous_recording.wav'; wavLink.click(); setTimeout(() => URL.revokeObjectURL(wavUrl), 1000); const markerBlob = new Blob([JSON.stringify({ style: recordingStyle, checkpoints: continuousSegments.map((text, index) => ({ segment: index + 1, text, end_seconds: continuousMarks[index] ? Number((continuousMarks[index].at / 1000).toFixed(3)) : null, status: continuousMarks[index] ? 'marked' : 'not_marked' })) }, null, 2)], { type: 'application/json;charset=utf-8' }); setTimeout(() => { const markerUrl = URL.createObjectURL(markerBlob); const markerLink = document.createElement('a'); markerLink.href = markerUrl; markerLink.download = 'continuous_checkpoints.json'; markerLink.click(); setTimeout(() => URL.revokeObjectURL(markerUrl), 1000); }, 220); return; } [...completedTakes.entries()].sort(([a], [b]) => a - b).forEach(([index, wav], order) => setTimeout(() => { const url = URL.createObjectURL(wav); const a = document.createElement('a'); a.href = url; a.download = `take_${String(index + 1).padStart(3, '0')}.wav`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }, order * 220)); });
     document.getElementById('downloadTakes').addEventListener('click', () => {
       const audioCount = recordMode === 'continuous' ? (continuousWav ? 1 : 0) : completedTakes.size;
-      if (audioCount) markTrainingFolderReady(audioCount);
+      if (audioCount) {
+        document.getElementById('takeStatus').textContent = '已送出下載。確認音檔已存下後，回到工作流按「複製 AI 資料整理 Prompt」。';
+        refreshTrainingStatus();
+      }
     });
     document.getElementById('openRecorder').addEventListener('click', () => document.getElementById('recorder').classList.add('open'));
     document.getElementById('openRecorderOverview').addEventListener('click', () => document.getElementById('recorder').classList.add('open'));
@@ -563,7 +810,7 @@
     const appShell = document.getElementById('appShell');
     const detail = document.getElementById('detailContent');
     function showNode(key) {
-      const n = nodes[key];
+      const n = activeVoiceProject === 'default' ? nodes[key] : {...nodes[key], ...namedProjectNodes[key]};
       appShell.classList.remove('detail-closed');
       detail.innerHTML = `<div class="detail-card"><div class="detail-icon" style="background:${n.color};color:${n.ink}"><i data-lucide="${n.icon}"></i></div><h2>${n.title}</h2><p>${n.type}</p><div class="detail-section"><h3>流程說明</h3><p>${n.text}</p></div><div class="detail-section"><h3>目前設定</h3><div class="chips">${n.chips.map(c => `<span class="chip">${c}</span>`).join('')}</div></div></div>${key === 'guard' ? '<div class="notice"><strong>限制已啟用</strong>這個限制存在於資料選用、訓練與推論的每一個階段。</div>' : ''}`;
       lucide.createIcons();
@@ -580,5 +827,7 @@
     document.querySelectorAll('.node').forEach(el => el.classList.remove('selected'));
     lucide.createIcons();
   </script>
+  <script src="./recorder-flow.js"></script>
+  <script src="./project-flow.js"></script>
 </body>
 </html>

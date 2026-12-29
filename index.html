@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>個人聲音工作流</title>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="./lucide-icons.js"></script>
   <style>
     :root {
       --ink: #172033;
@@ -408,7 +408,7 @@
         </div>
       </section>
     </main>
-    <aside class="detail" id="detail"><div class="detail-header"><strong>節點資訊</strong><button id="closeDetail" title="關閉"><i data-lucide="x"></i></button></div><div id="detailContent"></div></aside>
+    <aside class="detail" id="detail"><div class="detail-header"><strong>節點資訊</strong><button id="closeDetail" aria-label="關閉" title="關閉"><i data-lucide="x"></i></button></div><div id="detailContent"></div></aside>
   </div>
   <section class="studio" id="studio" aria-label="訓練資料匯入">
     <header class="studio-head"><div class="studio-title"><i data-lucide="folder-up"></i>訓練資料匯入與切句</div><button id="closeStudio"><i data-lucide="arrow-left"></i>回到工作流</button></header>
@@ -419,7 +419,7 @@
         <section class="dataset-card"><h2>2. 完整逐字稿</h2><p>貼上錄音對應的全文，或載入一份 TXT。切句後仍可逐句修正、合併或刪除。</p><textarea id="transcriptText" class="transcript-input" placeholder="把完整逐字稿貼在這裡。&#10;&#10;例如：今天，我想和你分享一個觀察。當我們願意慢下來，很多事情就會變得清楚。"></textarea><div class="transcript-tools"><label class="text-file" for="transcriptFile"><i data-lucide="file-up"></i>載入 TXT<input id="transcriptFile" type="file" accept=".txt,text/plain"></label><button class="segment-button" id="segmentText"><i data-lucide="scissors"></i>AI 協助切句</button></div></section>
       </div>
       <div class="segment-heading"><div><h2>3. 可編輯切句結果</h2><p>先確認句子內容，再進行音檔對齊。切句只處理文字；長錄音的時間切點會在下一步由語音辨識與靜音偵測決定。</p></div><span class="segment-count" id="segmentCount">尚未切句</span></div>
-      <div class="segments" id="segments"><div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled><i data-lucide="x"></i></button></div></div>
+      <div class="segments" id="segments"><div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled aria-label="尚無句子可刪除"><i data-lucide="x"></i></button></div></div>
       <div class="manifest-actions"><div class="manifest-note">下載的是文字 manifest 草稿。音檔欄位會保留為待對齊狀態，避免把句子錯配到錄音檔。</div><button id="downloadManifest"><i data-lucide="download"></i>下載 manifest 草稿</button></div>
       <div class="studio-guide"><strong>資料品質提醒：</strong>逐字稿的每一個字都會影響模型。錄音如果是一大段，請不要直接假設句子和檔名一一對應；應先利用 VAD/ASR 對齊後，再決定每段音檔要配哪一句文字。</div>
     </div>
@@ -429,7 +429,7 @@
     <div class="composer-body">
       <section class="composer-panel"><h2>選擇要測試的情境</h2><p>先選使用場景和情緒，頁面會建立一段適合拿來測試音色、語速與情緒的文稿。</p>
         <label class="field-label">常用情境</label><div class="scene-options" id="sceneOptions"></div>
-        <label class="field-label" for="customScene">新增情境</label><div class="custom-scene"><input id="customScene" placeholder="例如：博物館導覽開場"><button id="addScene" title="新增情境"><i data-lucide="plus"></i></button></div>
+        <label class="field-label" for="customScene">新增情境</label><div class="custom-scene"><input id="customScene" placeholder="例如：博物館導覽開場"><button id="addScene" aria-label="新增情境" title="新增情境"><i data-lucide="plus"></i></button></div>
         <div class="select-row"><div class="control"><label class="field-label" for="emotionSelect">情緒</label><select id="emotionSelect"><option>自然敘述</option><option>好奇探索</option><option>興奮驚喜</option><option>緊張焦急</option><option>堅定命令</option><option>憤怒大吼</option><option>安慰溫柔</option><option>平靜收尾</option></select></div><div class="control"><label class="field-label" for="lengthSelect">文稿長度</label><select id="lengthSelect"><option value="short">約 15 秒</option><option value="medium" selected>約 30 秒</option><option value="long">約 60 秒</option></select></div></div>
         <button class="generate-button" id="generateDraft"><i data-lucide="sparkles"></i>生成測試文稿</button>
       </section>
@@ -447,7 +447,7 @@
     <header class="studio-head"><div class="studio-title"><i data-lucide="book-open-check"></i>安裝與配置指南</div><button id="closeInstallGuide"><i data-lucide="arrow-left"></i>回到工作流</button></header>
     <div class="guide-body" id="guideBody"></div>
   </section>
-  <div class="zoom"><button id="zoomOut" title="縮小"><i data-lucide="minus"></i></button><button id="zoomReset" title="重設"><i data-lucide="scan"></i></button><button id="zoomIn" title="放大"><i data-lucide="plus"></i></button></div>
+  <div class="zoom"><button id="zoomOut" aria-label="縮小" title="縮小"><i data-lucide="minus"></i></button><button id="zoomReset" aria-label="重設" title="重設"><i data-lucide="scan"></i></button><button id="zoomIn" aria-label="放大" title="放大"><i data-lucide="plus"></i></button></div>
   <script>
     window.lucide ??= {createIcons() {}};
     const localVoiceService = location.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -490,7 +490,7 @@
       const container = document.getElementById('segments');
       const count = document.getElementById('segmentCount');
       if (!segmentedSentences.length) {
-        container.innerHTML = '<div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled><i data-lucide="x"></i></button></div>';
+        container.innerHTML = '<div class="segment-row"><div class="segment-number">-</div><textarea readonly>尚未有切句結果。</textarea><button class="segment-delete" disabled aria-label="尚無句子可刪除"><i data-lucide="x"></i></button></div>';
         count.textContent = '尚未切句';
         lucide.createIcons();
         return;
@@ -498,7 +498,7 @@
       const rows = segmentedSentences.map((sentence, index) => {
         const row = document.createElement('div');
         row.className = 'segment-row';
-        row.innerHTML = '<div class="segment-number"></div><textarea></textarea><button class="segment-delete" type="button" title="刪除這句"><i data-lucide="trash-2"></i></button>';
+        row.innerHTML = '<div class="segment-number"></div><textarea></textarea><button class="segment-delete" type="button" title="刪除這句" aria-label="刪除這句"><i data-lucide="trash-2"></i></button>';
         row.firstElementChild.textContent = String(index + 1).padStart(2, '0');
         const input = row.querySelector('textarea');
         input.value = sentence;
